@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>あいうえバトル Online</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--ink:#20243a;--muted:#697087;--paper:#f6f7fb;--panel:#fff;--accent:#6558d3;--line:#e4e6ef;--good:#16865b;--bad:#d64d5c}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font-family:system-ui,-apple-system,"Noto Sans JP",sans-serif}
+main{max-width:1000px;margin:auto;padding:22px 16px 50px}header{text-align:center;margin:8px 0 24px}h1{font-size:clamp(26px,5vw,38px);margin:0 0 6px}header p{color:var(--muted);margin:0}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;margin:14px 0;box-shadow:0 5px 18px #2222}
+h2{font-size:19px;margin:0 0 14px}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+input,select,button{font:inherit;border-radius:10px;padding:11px 13px;border:1px solid var(--line)}
+input,select{background:#fff;color:var(--ink);min-width:0}input{flex:1}
+button{background:var(--accent);color:#fff;border:0;font-weight:700;cursor:pointer}
+button.secondary{background:#eef0fa;color:var(--ink)}button.danger{background:var(--bad)}button:disabled{opacity:.4;cursor:not-allowed}
+.small{font-size:13px;color:var(--muted)}.hidden{display:none!important}.status{padding:10px 12px;background:#f0efff;border-radius:10px;color:#5145b5;margin:10px 0}
+#players{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+.player{border:1px solid var(--line);border-radius:13px;padding:12px;background:#fff}.player.active{border:2px solid var(--accent);background:#f6f4ff}.player.out{opacity:.5}
+.player strong{display:block;margin-bottom:5px}.tag{font-size:12px;color:var(--muted)}
+.words{display:flex;flex-wrap:wrap;gap:8px;margin-top:9px}.word{display:flex;gap:3px;padding:7px;background:#f0f1f7;border-radius:8px}
+.letter{width:27px;height:32px;display:grid;place-items:center;background:#fff;border:1px solid #dfe1ea;border-radius:5px;font-weight:700}
+.letter.open{background:#ffe7a6;border-color:#f0c65e}.letter.blank{color:transparent}
+#kana{display:grid;grid-template-columns:repeat(10,minmax(25px,1fr));gap:5px}
+.kana{padding:8px 2px;background:#fff;color:var(--ink);border:1px solid var(--line);font-size:17px}
+.kana.used{background:#e8e9ef;color:#999;text-decoration:line-through}
+.kana:disabled{opacity:.35}
+#setupWords{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px}
+#setupWords input{width:100%;flex:auto}
+footer{text-align:center;color:var(--muted);font-size:12px;margin-top:25px}
+@media(max-width:520px){main{padding:14px 10px 35px}.panel{padding:14px}#kana{grid-template-columns:repeat(7,minmax(25px,1fr))}.letter{width:24px}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>あいうえバトル <span style="color:var(--accent)">Online</span></h1><p>部屋番号を共有して、友人とリアルタイム対戦</p></header>
+
+<section class="panel" id="connectPanel">
+<h2>オンラインルーム</h2>
+<div class="row"><input id="nameInput" maxlength="12" placeholder="ニックネーム"><button id="createBtn">部屋を作る</button></div>
+<div class="row" style="margin-top:9px"><input id="roomInput" maxlength="8" placeholder="部屋番号"><button class="secondary" id="joinBtn">部屋に参加</button></div>
+<p class="small">2〜6人で遊べます。全員が同じ部屋番号を入力してください。</p>
+</section>
+
+<section class="panel hidden" id="roomPanel">
+<div class="row" style="justify-content:space-between"><h2 style="margin:0">ルーム <span id="roomCode"></span></h2><button class="secondary" id="copyBtn">番号をコピー</button></div>
+<div id="connectionStatus" class="status">接続中...</div>
+<h2>参加プレイヤー</h2><div id="roomPlayers"></div>
+<div class="row" style="margin-top:14px"><button id="leaveBtn" class="secondary">退出</button><button id="startBtn" class="hidden">ゲーム開始（ホスト）</button></div>
+</section>
+
+<section class="panel hidden" id="setupPanel">
+<h2>自分の答えを登録</h2>
+<p class="small">ひらがなで5つ入力してください。各答えは2〜8文字です。ほかのプレイヤーには答えそのものは表示されません。</p>
+<div id="setupWords"></div>
+<div class="row" style="margin-top:12px"><button id="readyBtn">登録完了</button><span id="readyStatus" class="small"></span></div>
+</section>
+
+<section class="panel hidden" id="gamePanel">
+<div class="row" style="justify-content:space-between"><h2 style="margin:0">対戦盤面</h2><span id="turnLabel" class="status">準備中</span></div>
+<p class="small">自分の番に文字を1つ選びます。その文字が相手の答えにあれば公開されます。自分の答えの文字がすべて公開されると脱落です。</p>
+<div id="gamePlayers" class="gamePlayers"></div>
+<h2 style="margin-top:18px">攻撃する文字を選択</h2><div id="kana"></div>
+<div id="gameMessage" class="status">ゲーム開始を待っています。</div>
+</section>
+<footer>※友人同士で遊ぶための試作版です。ゲーム状態はリアルタイム通信で共有されます。</footer>
+</main>
+<script>
+(() => {
+  // Supabase project settings
+  const SUPABASE_URL = "https://amvkrdunqmfxtmvtewcs.supabase.co";
+  const SUPABASE_KEY = "sb_publishable_RjQUo-x7SOmb_g1EOCuEpQ_NPzprgcJ";
+  const { createClient } = supabase;
+  const db = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+  const $ = id => document.getElementById(id);
+  const kana = [..."あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん"];
+  const id = localStorage.getItem("aiueBattlePlayerId") || crypto.randomUUID();
+  localStorage.setItem("aiueBattlePlayerId", id);
+
+  let room="", channel=null, isHost=false, connected=false, started=false, ready=false;
+  let roster={}, ownWords=[], ownRevealed=[], used=[], currentTurn="", eliminated={};
+  let playersEl=$("roomPlayers");
+
+  function cleanName(v){return (v||"プレイヤー").trim().slice(0,12)||"プレイヤー"}
+  function makeRoom(){return Math.random().toString(36).slice(2,8).toUpperCase()}
+  function show(id,yes=true){$(id).classList.toggle("hidden",!yes)}
+  function send(event,payload){if(channel&&connected) channel.send({type:"broadcast",event,payload});}
+  function playerList(){return Object.values(roster).sort((a,b)=>a.joined-b.joined)}
+  function aliveList(){return playerList().filter(p=>!eliminated[p.id])}
+  function setMessage(s){$("gameMessage").textContent=s}
+  function updateStatus(){ $("connectionStatus").textContent=connected?"接続済み："+playerList().length+"人":"接続中..."; }
+
+  async function enter(code,host){
+    room=code.toUpperCase();isHost=host;roster={};started=false;ready=false;used=[];eliminated={};currentTurn="";
+    $("roomCode").textContent=room;
+    show("connectPanel",false);show("roomPanel");show("setupPanel");show("gamePanel",false);
+    $("setupWords").innerHTML="";
+    for(let i=0;i<5;i++){const input=document.createElement("input");input.maxLength=8;input.placeholder=`答え ${i+1}（2〜8文字）`;input.autocomplete="off";$("setupWords").append(input)}
+    $("readyBtn").disabled=false;$("readyStatus").textContent="";
+    channel=db.channel("aiue-battle-"+room,{config:{broadcast:{self:false},presence:{key:id}}});
+    channel.on("broadcast",{event:"hello"},({payload})=>{if(payload?.id!==id)send("profile",{id,name:cleanName($("nameInput").value),joined:Date.now()})});
+    channel.on("broadcast",{event:"profile"},({payload})=>{if(payload?.id) {roster[payload.id]={...payload};renderPlayers();updateStatus();}});
+    channel.on("broadcast",{event:"ready"},({payload})=>{if(payload?.id){roster[payload.id]={...(roster[payload.id]||{}),...payload,ready:true};renderPlayers();updateStatus();}});
+    channel.on("broadcast",{event:"start"},({payload})=>{if(!started){started=true;currentTurn=payload.first;show("setupPanel",false);show("gamePanel");renderGame();setMessage("ゲーム開始！自分の番になったら文字を選んでください。")}});
+    channel.on("broadcast",{event:"attack"},({payload})=>handleAttack(payload));
+    channel.on("broadcast",{event:"reveal"},({payload})=>{if(payload?.playerId){roster[payload.playerId]??={id:payload.playerId,name:"プレイヤー"};roster[payload.playerId].revealed??=Array.from({length:5},()=>[]);roster[payload.playerId].revealed[payload.wordIndex]=payload.indices;roster[payload.playerId].revealedChars??=[];roster[payload.playerId].revealedChars[payload.wordIndex]=payload.chars;renderGame();}});
+    channel.on("broadcast",{event:"out"},({payload})=>{if(payload?.id){eliminated[payload.id]=true;renderGame();checkWinner();}});
+    channel.on("broadcast",{event:"turn"},({payload})=>{if(payload?.id){currentTurn=payload.id;renderGame();}});
+    channel.on("presence",{event:"sync"},()=>{const state=channel.presenceState();Object.values(state).flat().forEach(p=>{if(p.id)roster[p.id]={...(roster[p.id]||{}),...p}});renderPlayers();updateStatus()});
+    channel.subscribe(async status=>{
+      if(status==="SUBSCRIBED"){
+        connected=true;
+        const me={id,name:cleanName($("nameInput").value),joined:Date.now(),host:isHost,ready:false};
+        roster[id]=me;await channel.track(me);send("profile",me);send("hello",{id});renderPlayers();updateStatus();
+      } else if(status==="CHANNEL_ERROR"||status==="TIMED_OUT"){connected=false;updateStatus();$("connectionStatus").textContent="接続できません。設定を確認してください。"}
+    });
+  }
+  function renderPlayers(){
+    const list=playerList();
+    const html=list.map(p=>`<div class="player ${p.id===currentTurn?'active':''} ${eliminated[p.id]?'out':''}"><strong>${esc(p.name)} ${p.host?'👑':''}</strong><span class="tag">${eliminated[p.id]?'脱落':p.ready?'登録完了':'参加中'}</span></div>`).join("");
+    $("roomPlayers").innerHTML=html;
+    $("startBtn").classList.toggle("hidden",!isHost);
+    $("startBtn").disabled=list.length<2||list.length>6||list.some(p=>!p.ready)||started;
+  }
+  function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+  function validWords(){
+    const vals=[...$("setupWords").querySelectorAll("input")].map(x=>x.value.trim());
+    return vals.length===5&&vals.every(w=>w.length>=2&&w.length<=8&&/^[ぁ-ゖー]+$/.test(w));
+  }
+  $("createBtn").onclick=()=>{if(!cleanName($("nameInput").value)){alert("ニックネームを入力してください");return}enter(makeRoom(),true)};
+  $("joinBtn").onclick=()=>{const code=$("roomInput").value.trim();if(!/^[A-Za-z0-9]{4,8}$/.test(code)){alert("部屋番号を入力してください");return}enter(code,false)};
+  $("copyBtn").onclick=()=>navigator.clipboard?.writeText(room).then(()=>alert("部屋番号をコピーしました"));
+  $("readyBtn").onclick=()=>{if(!validWords()){alert("ひらがな2〜8文字の答えを5つ入力してください");return}
+    ownWords=[...$("setupWords").querySelectorAll("input")].map(x=>x.value.trim());
+    ownRevealed=ownWords.map(w=>Array(w.length).fill(false));ready=true;$("readyBtn").disabled=true;$("readyStatus").textContent="登録完了。ホストの開始を待っています。";
+    roster[id]={...roster[id],ready:true,lengths:ownWords.map(w=>w.length)};send("ready",{id,name:roster[id].name,joined:roster[id].joined,host:isHost,ready:true,lengths:ownWords.map(w=>w.length)});renderPlayers();
+  };
+  $("startBtn").onclick=()=>{const list=playerList();if(list.length<2||list.length>6||list.some(p=>!p.ready))return;
+    started=true;currentTurn=list[0].id;send("start",{first:currentTurn});show("setupPanel",false);show("gamePanel");renderGame();setMessage("ゲーム開始！");
+  };
+  function renderGame(){
+    const list=playerList();
+    $("gamePlayers").innerHTML=list.map(p=>{
+      const mine=p.id===id, masks=mine?ownWords.map((w,i)=>w.split("").map((ch,j)=>`<span class="letter ${ownRevealed[i]?.[j]?'open':'blank'}">${ownRevealed[i]?.[j]?esc(ch):"●"}</span>`).join("")):
+        (p.revealed||[]).map((arr,i)=>{const length=arr?.length||5;return Array.from({length},(_,j)=>`<span class="letter ${arr?.includes(j)?'open':'blank'}">${arr?.includes(j)?esc(p.revealedChars?.[i]?.[j]||'？'):'●'}</span>`).join("")});
+      const wordHtml=mine?masks.map(x=>`<div class="word">${x}</div>`).join(""):(p.revealed||[]).map((arr,i)=>`<div class="word">${Array.from({length:p.lengths?.[i]||arr?.length||5},(_,j)=>`<span class="letter ${arr?.includes(j)?'open':'blank'}">${arr?.includes(j)?esc(p.revealedChars?.[i]?.[j]||'？'):'●'}</span>`).join("")}</div>`).join("");
+      return `<div class="player ${p.id===currentTurn?'active':''} ${eliminated[p.id]?'out':''}"><strong>${esc(p.name)} ${p.id===id?'（あなた）':''} ${p.id===currentTurn?'◀ 手番':''}</strong><span class="tag">${eliminated[p.id]?'脱落':p.id===id?'自分の答え': '公開された文字'}</span><div class="words">${wordHtml}</div></div>`;
+    }).join("");
+    $("turnLabel").textContent=eliminated[id]?"あなたは脱落":currentTurn===id?"あなたの番です":(roster[currentTurn]?.name||"相手")+"の番";
+    $("kana").innerHTML=kana.map(k=>`<button class="kana ${used.includes(k)?'used':''}" data-k="${k}" ${used.includes(k)||currentTurn!==id||eliminated[id]?'disabled':''}>${k}</button>`).join("");
+    $("kana").querySelectorAll("button").forEach(b=>b.onclick=()=>attack(b.dataset.k));
+    renderPlayers();
+  }
+  function attack(k){
+    if(currentTurn!==id||used.includes(k)||eliminated[id])return;
+    send("attack",{by:id,kana:k});handleAttack({by:id,kana:k});renderGame();
+  }
+  function handleAttack(p){
+    if(!p||!p.kana||used.includes(p.kana)&&p.by===id)return;
+    if(!used.includes(p.kana))used.push(p.kana);
+    if(p.by!==id&&ownWords.length){
+      let changed=false;
+      ownWords.forEach((w,wi)=>{[...w].forEach((ch,ci)=>{if(ch===p.kana&&!ownRevealed[wi][ci]){ownRevealed[wi][ci]=true;changed=true}})});
+      if(changed){const revealed=ownRevealed.map(a=>a.map((v,i)=>v?i:-1).filter(i=>i>=0));revealed.forEach((indices,wordIndex)=>send("reveal",{playerId:id,wordIndex,indices,chars:ownWords[wordIndex].split("").map((ch,ci)=>ownRevealed[wordIndex][ci]?ch:null)}));}
+      if(ownRevealed.every((a)=>a.every(Boolean))&&!eliminated[id]){eliminated[id]=true;send("out",{id});}
+    } else if(p.by===id&&ownWords.length){
+      // The attacking player's own words are not revealed by their own attack.
+    }
+    const list=aliveList();
+    if(list.length>1){
+      const all=playerList();let idx=all.findIndex(x=>x.id===p.by);let next=null;
+      for(let n=1;n<=all.length;n++){const candidate=all[(idx+n)%all.length];if(candidate&&!eliminated[candidate.id]){next=candidate.id;break}}
+      if(next){currentTurn=next;if(p.by===id)send("turn",{id:next});}
+    }
+    renderGame();checkWinner();
+  }
+  function checkWinner(){const alive=aliveList();if(started&&alive.length===1){setMessage("🏆 "+alive[0].name+" の勝利！");$("turnLabel").textContent="ゲーム終了";$("kana").querySelectorAll("button").forEach(b=>b.disabled=true)}}
+  $("leaveBtn").onclick=async()=>{if(channel)await db.removeChannel(channel);channel=null;connected=false;show("roomPanel",false);show("setupPanel",false);show("gamePanel",false);show("connectPanel");room=""};
+})();
+</script>
+</body>
+</html>
