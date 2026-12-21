@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>あいうえバトル</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{font-family:system-ui,-apple-system,"Noto Sans JP",sans-serif;color:#222;background:#f5f7fb}
+*{box-sizing:border-box}body{margin:0;padding:18px}.wrap{max-width:1440px;margin:auto}
+h1{text-align:center;margin:8px 0 18px}.panel{background:white;border:1px solid #dce2ec;border-radius:16px;padding:18px;margin:12px 0;box-shadow:0 3px 12px #1725540b}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}button,input,select{font:inherit;border-radius:10px;padding:10px 13px;border:1px solid #c8d0dc}
+button{background:#263b69;color:white;border:0;cursor:pointer;font-weight:650}button.secondary{background:#e9edf5;color:#24324b}button:disabled{opacity:.45;cursor:not-allowed}
+input{background:#fff;min-width:0}input[type=text]{flex:1} .hidden{display:none!important}.muted{color:#667085;font-size:.92rem}
+.big{font-size:1.4rem;font-weight:750}.code{font-size:1.7rem;letter-spacing:.12em;font-weight:800}
+.players{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px}
+.player{border:1px solid #cbd5e1;border-radius:16px;padding:16px;background:#fbfcff;min-width:0}
+.player.active{border:2px solid #385cc8;background:#f0f4ff}.player.dead{opacity:.48}
+.answer{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0;align-items:center}
+.cell{width:clamp(76px,8vw,112px);height:clamp(104px,11vw,148px);flex:0 0 auto;padding:0;border:3px solid #243b63;background:linear-gradient(145deg,#405b8b,#243b63);color:white;border-radius:13px;font-size:clamp(2.1rem,4vw,3.2rem);font-weight:800;box-shadow:0 4px 9px #17255425;transition:transform .12s,box-shadow .12s}.cell:disabled{opacity:1;cursor:default}.cell:not(:disabled){cursor:pointer}.cell:not(:disabled):hover{transform:translateY(-3px);box-shadow:0 7px 14px #17255430}
+.cell.open{background:#fff;color:#243b63;border:3px solid #9aa9bd;box-shadow:none}.cell.pending{background:linear-gradient(145deg,#405b8b,#243b63);color:white;border-color:#243b63}
+.lettergrid{display:grid;grid-auto-flow:column;grid-template-rows:repeat(5,minmax(42px,auto));grid-auto-columns:minmax(42px,1fr);gap:6px;margin-top:10px;direction:rtl;overflow-x:auto;padding:3px 2px 8px}
+.lettergrid button{min-width:42px;padding:8px 3px;background:#edf1f8;color:#25334c;border:1px solid #d5dce8;font-size:1.05rem}
+.lettergrid button.chosen{background:#385cc8;color:white}.notice{padding:12px;border-radius:10px;background:#eef3ff;margin:10px 0}
+.status{font-weight:700}.danger{color:#b42318}.good{color:#067647}
+@media(max-width:560px){body{padding:8px}.panel{padding:12px}.players{grid-template-columns:1fr}.cell{width:clamp(66px,20vw,92px);height:clamp(92px,27vw,122px);font-size:2.2rem}.lettergrid{grid-template-rows:repeat(5,40px);grid-auto-columns:42px}}
+</style>
+</head>
+<body><div class="wrap">
+<h1>あいうえバトル</h1>
+<div class="panel" id="setup">
+  <h2>遊び方を選択</h2>
+  <div class="row"><button id="offlineBtn">オフライン（1台で遊ぶ）</button><button id="onlineBtn" class="secondary">オンライン対戦</button></div>
+  <p class="muted">オフラインは1台の端末を順番に回して遊びます。オンラインは部屋コードを共有して参加します。</p>
+</div>
+
+<div class="panel hidden" id="offlineSetup">
+  <h2>オフライン設定</h2>
+  <div class="row"><label>お題 <input id="offTopic" placeholder="例：食べ物"></label><label>人数 <select id="offCount"><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label></div>
+  <div id="offNames"></div><div class="row"><button id="beginOffline">答えの入力へ</button><button class="secondary back">戻る</button></div>
+</div>
+
+<div class="panel hidden" id="onlineSetup">
+  <h2>オンライン対戦</h2>
+  <p class="muted">部屋を作るか、友達から共有された部屋コードで参加します。</p>
+  <div class="row"><input id="nickname" placeholder="ニックネーム"><button id="createRoom">部屋を作る</button></div>
+  <div class="row"><input id="roomCode" placeholder="部屋コード（6文字）"><button id="joinRoom" class="secondary">参加する</button></div>
+  <p id="onlineMsg" class="muted"></p><button class="secondary back">戻る</button>
+</div>
+
+<div class="panel hidden" id="lobby">
+  <h2>待機室</h2><div>部屋コード：<span class="code" id="lobbyCode"></span></div>
+  <div class="row"><label>お題 <input id="onlineTopic" placeholder="ホストがお題を入力"></label><button id="saveTopic" class="secondary">お題を設定</button></div>
+  <div id="lobbyPlayers"></div><div class="row"><button id="registerOnlineAnswer" class="secondary">自分の答えを登録・変更</button><button id="startOnline">ゲーム開始</button><button class="secondary" id="leaveRoom">退出</button></div>
+  <p class="muted">全員が答えを登録すると開始できます。答えは他の参加者には表示されません。</p>
+</div>
+
+<div class="panel hidden" id="privateEntry">
+  <h2 id="entryTitle">答えを入力</h2><p id="entryInstruction"></p>
+  <div class="notice">端末を本人だけが見える向きにして、答えを入力してください。入力後は画面を次の人に渡します。</div>
+  <input id="answerInput" type="password" maxlength="12" autocomplete="off" placeholder="ひらがなで入力（2〜12文字）">
+  <div class="row"><button id="saveAnswer">この答えで登録</button><button class="secondary" id="cancelEntry">戻る</button></div>
+  <p id="entryError" class="danger"></p>
+</div>
+
+<div class="panel hidden" id="game">
+  <div class="row" style="justify-content:space-between"><div><span class="muted">お題</span><div class="big" id="gameTopic"></div></div><div><span class="muted">部屋</span><div id="gameRoom">オフライン</div></div></div>
+  <div class="notice" id="turnNotice"></div>
+  <div id="board" class="players"></div>
+  <div id="attackPanel" class="panel">
+    <h3>攻撃するひらがなを選択</h3><p class="muted">選んだ文字は、脱落していない相手全員に対して判定されます。攻撃された人は、該当するカード以外を選んでしまってもOKです。</p>
+    <div id="letterGrid" class="lettergrid"></div>
+  </div>
+  <div id="openPanel" class="notice hidden"><b>攻撃成功！</b><p>該当する文字があります。対象プレイヤーは自分のカードから好きなものを選んでめくってください。間違ったカードを選ぶのもゲームの面白さです。</p><div id="openTasks"></div><button id="finishOpens" class="secondary">オープン完了</button></div>
+  <div class="row"><button id="nextTurn" class="secondary hidden">次のプレイヤーへ</button><button id="rematch" class="secondary hidden">もう一度遊ぶ</button><button id="backHome" class="secondary">タイトルへ</button></div>
+  <p id="gameMsg" class="muted"></p>
+</div>
+</div>
+<script>
+const SUPABASE_URL = "https://fkwzpwqgptgqckbipqxp.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_U3Hepi5yQ93-jCl1Y-keiA_w0XQbH2r";
+const sb = window.supabase?.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+const $=id=>document.getElementById(id);
+const screens=["setup","offlineSetup","onlineSetup","lobby","privateEntry","game"];
+function show(id){screens.forEach(x=>$(x).classList.toggle("hidden",x!==id))}
+let mode="offline", off=null, online={room:null,code:null,isHost:false,user:null,channel:null,poll:null}, pending=null, currentOnlineState=null, entryMode="offline";
+const hira=[..."あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん"];
+function safeName(s){return (s||"").trim().slice(0,12)||"プレイヤー"}
+function renderNameInputs(){let n=+$("offCount").value;$("offNames").innerHTML=Array.from({length:n},(_,i)=>`<div class="row" style="margin-top:7px"><label>プレイヤー${i+1} <input class="offName" value="プレイヤー${i+1}" maxlength="12"></label></div>`).join("")}
+$("offlineBtn").onclick=()=>{mode="offline";renderNameInputs();show("offlineSetup")};
+$("onlineBtn").onclick=()=>{mode="online";show("onlineSetup")};
+$("offCount").onchange=renderNameInputs;
+document.querySelectorAll(".back").forEach(b=>b.onclick=()=>show("setup"));
+$("beginOffline").onclick=()=>{
+ const names=[...document.querySelectorAll(".offName")].map(x=>safeName(x.value));
+ off={topic:$("offTopic").value.trim()||"自由なお題",players:names.map((name,i)=>({id:"p"+i,name,answer:null,opened:[],alive:true})),turn:0,turnCount:1,pending:null,phase:"entry",entry:0,finished:false};
+ beginOfflineEntry();
+};
+function beginOfflineEntry(){
+ if(off.entry>=off.players.length){off.phase="playing";renderOffline();return}
+ $("entryTitle").textContent=off.players[off.entry].name+" の答え";
+ $("entryInstruction").textContent=(off.entry+1)+"人目／"+off.players.length+"人目。ほかの人に見られないように入力してください。";
+ $("answerInput").value="";$("entryError").textContent="";show("privateEntry");
+}
+$("saveAnswer").onclick=async()=>{
+ const a=$("answerInput").value.trim();
+ if(!/^[ぁ-ゖー]{2,12}$/.test(a)){$("entryError").textContent="ひらがな2〜12文字で入力してください。";return}
+ if(mode==="offline"){off.players[off.entry].answer=[...a];off.entry++;beginOfflineEntry()}
+ else onlineAction("set_answer",{answer:a});
+};
+$("cancelEntry").onclick=()=>{if(mode==="offline")show("offlineSetup");else show("lobby")};
+function renderOffline(){show("game");$("gameTopic").textContent=off.topic;$("gameRoom").textContent="オフライン";renderBoard(off.players,off.turn,off.pending);renderTurn(off.turn,off.turnCount,off.players,off.pending);renderLetters();$("rematch").classList.toggle("hidden",!off.finished);let ready=!off.pending||Object.entries(off.pending.targets).every(([pid,idx])=>(off.pending.revealed?.[pid]||[]).length>=idx.length);$("finishOpens").disabled=!ready;}
+function renderBoard(players,turn,pendingAttack){
+ $("board").innerHTML=players.map((p,i)=>{
+ const answerChars=Array.isArray(p.answer)?p.answer:(typeof p.answer==="string"?[...p.answer]:Array.from({length:p.answer_length||0},()=>null));
+ const cells=answerChars.map((c,j)=>{let opened=(p.opened||[]).includes(j),targets=pendingAttack?.targets?.[p.id]||[],done=pendingAttack?.revealed?.[p.id]||[],canChoose=targets.length>done.length,selected=pendingAttack?.selected?.[p.id]||[],canClick=!!pendingAttack&&p.alive!==false&&(mode!=="online"||p.id===online.user?.id)&&((opened&&selected.includes(j))||(!opened&&canChoose)),visible=p.visible_letters?.[j]??c;return `<button class="cell ${opened?"open":""}" ${!canClick?"disabled":""} data-player="${p.id}" data-index="${j}">${opened?(visible||"？"):"？"}</button>`}).join("");
+ return `<div class="player ${i===turn?"active":""} ${p.alive===false?"dead":""}"><b>${p.name||p.nickname||"プレイヤー"}</b> ${p.alive===false?"（脱落）":""}<div class="answer">${cells}</div><small>${p.opened?.length||0}/${answerChars.length} 文字オープン</small></div>`
+ }).join("");
+ document.querySelectorAll(".cell[data-player]").forEach(b=>b.onclick=()=>openCell(b.dataset.player,+b.dataset.index));
+}
+function renderTurn(turn,count,players,pendingAttack){let p=players[turn];$("turnNotice").innerHTML=`現在の手番：<b>${p?.name||p?.nickname||"—"}</b>　／　行動 ${count}/2`;$("attackPanel").classList.toggle("hidden",!!pendingAttack||off?.finished===true);$("openPanel").classList.toggle("hidden",!pendingAttack)}
+function renderLetters(){
+ $("letterGrid").innerHTML=hira.map(c=>`<button data-letter="${c}">${c}</button>`).join("");
+ document.querySelectorAll("[data-letter]").forEach(b=>b.onclick=()=>attack(b.dataset.letter));
+}
+function aliveTargets(players,turn){return players.filter((p,i)=>i!==turn&&p.alive!==false)}
+function attack(letter){
+ if(mode==="offline"){
+  if(off.pending)return;
+  const targets={};let hit=false;
+  aliveTargets(off.players,off.turn).forEach(p=>{let idx=[];p.answer.forEach((c,i)=>{if(c===letter&&!p.opened.includes(i))idx.push(i)});if(idx.length){targets[p.id]=idx;hit=true}});
+  if(!hit){off.turn=(off.turn+1)%off.players.length;off.turnCount=1;$("gameMsg").textContent="攻撃失敗。次のプレイヤーへ。"}
+  else{off.pending={letter,targets,revealed:{},selected:{}};$("gameMsg").textContent="攻撃成功！対象者は好きなカードを選んでめくってください。"}
+  renderOffline();
+ }else onlineAction("attack",{letter});
+}
+function openCell(pid,index){
+ if(mode==="offline"){
+  const targets=off.pending?.targets?.[pid]||[],done=off.pending?.revealed?.[pid]||[],selected=off.pending?.selected?.[pid]||[];
+  if(!targets.length)return;
+  let p=off.players.find(x=>x.id===pid);if(!p)return;
+  if(p.opened.includes(index)){
+   if(!selected.includes(index))return;
+   p.opened=p.opened.filter(x=>x!==index);
+   off.pending.selected={...(off.pending.selected||{}),[pid]:selected.filter(x=>x!==index)};
+   off.pending.revealed={...(off.pending.revealed||{}),[pid]:targets.slice(0,selected.length-1)};
+   p.alive=true;
+  }else{
+   if(done.length>=targets.length)return;
+   p.opened.push(index);
+   off.pending.selected={...(off.pending.selected||{}),[pid]:[...selected,index]};
+   off.pending.revealed={...(off.pending.revealed||{}),[pid]:[...done,targets[done.length]]};
+   if(p.opened.length>=p.answer.length)p.alive=false;
+  }
+  renderOffline();
+ }else onlineAction("reveal",{player_id:pid,index});
+}
+$("finishOpens").onclick=()=>{
+ if(mode==="offline"){
+  off.pending=null;
+  if(off.players.filter(p=>p.alive).length<=1){off.finished=true;$("gameMsg").textContent="ゲーム終了！ "+off.players.find(p=>p.alive)?.name+" の勝利！";$("attackPanel").classList.add("hidden");$("rematch").classList.remove("hidden")}
+  else if(off.turnCount===1){off.turnCount=2;$("gameMsg").textContent="追加ターン！もう一度攻撃できます。"}
+  else{off.turn=(off.turn+1)%off.players.length;while(!off.players[off.turn].alive)off.turn=(off.turn+1)%off.players.length;off.turnCount=1}
+  renderOffline();
+ }else onlineAction("finish_reveals",{});
+};
+function openTasks(players,pendingAttack){
+ if(!pendingAttack)return "";
+ return Object.entries(pendingAttack.targets||{}).map(([pid,idx])=>{let p=players.find(x=>x.id===pid);let done=(pendingAttack.revealed?.[pid]||[]).length;return `<div style="margin:6px 0">${p?.name||p?.nickname||"プレイヤー"}：カードを選んでめくってください（${done}/${idx.length}）</div>`}).join("");
+}
+$("nextTurn").onclick=()=>{if(mode==="offline"){off.turn=(off.turn+1)%off.players.length;off.turnCount=1;renderOffline()}};
+$("backHome").onclick=()=>{if(online.poll)clearInterval(online.poll);show("setup")};
+$("rematch").onclick=()=>{if(mode==="offline"){let names=off.players.map(p=>p.name);off={topic:off.topic,players:names.map((name,i)=>({id:"p"+i,name,answer:null,opened:[],alive:true})),turn:0,turnCount:1,entry:0,pending:null,finished:false};beginOfflineEntry()}else onlineAction("rematch",{})};
+
+function renderOnline(response){
+ const s = response?.state ?? response;
+ if(!s || typeof s !== "object" || typeof s.status !== "string"){
+  const detail = response && typeof response === "object"
+    ? JSON.stringify(Object.keys(response))
+    : String(response);
+  const msg = "サーバーからゲーム状態を受け取れませんでした。Edge Function「game」のデプロイ内容とログを確認してください。受信データ: " + detail;
+  $("onlineMsg").textContent=msg;
+  $("gameMsg").textContent=msg;
+  return;
+ }
+ currentOnlineState=s;show(s.status==="lobby"?"lobby":"game");
+ if(s.status==="lobby"){
+  $("lobbyCode").textContent=online.code;$("onlineTopic").value=s.topic||"";
+  $("lobbyPlayers").innerHTML=(s.players||[]).map(p=>`<div>${p.nickname} ${p.has_answer?"✓ 答え登録済み":"… 入力待ち"}</div>`).join("");
+  $("startOnline").disabled=!online.isHost||!(s.players?.length>=2&&s.players.every(p=>p.has_answer));
+ }else{
+  $("gameTopic").textContent=s.topic;$("gameRoom").textContent=online.code;
+  renderBoard(s.players,s.turn_index,s.pending);
+  renderTurn(s.turn_index,s.turn_count,s.players,s.pending);
+  $("openTasks").innerHTML=openTasks(s.players,s.pending);
+  $("finishOpens").disabled=!(s.pending?.targets&&Object.keys(s.pending.targets).every(pid=>(s.pending.revealed?.[pid]||[]).length>=s.pending.targets[pid].length));
+  $("attackPanel").classList.toggle("hidden",!!s.pending||s.status!=="playing"||s.turn_user_id!==online.user?.id);
+  $("letterGrid").querySelectorAll("button").forEach(b=>b.disabled=s.turn_user_id!==online.user?.id||!!s.pending);
+  $("rematch").classList.toggle("hidden",s.status!=="finished"||!online.isHost);
+  $("gameMsg").textContent=s.message||"";
+ }
+}
+async function ensureAuth(){if(!sb)throw Error("Supabaseライブラリを読み込めませんでした");let {data,error}=await sb.auth.getSession();if(error)throw error;if(!data.session){let r=await sb.auth.signInAnonymously();if(r.error)throw r.error;data={session:r.data.session}}online.user=data.session.user;return data.session}
+async function api(action,payload={}){let session=await ensureAuth();let {data,error}=await sb.functions.invoke("game",{body:{action,...payload},headers:{Authorization:"Bearer "+session.access_token}});if(error)throw error;if(data?.error)throw Error(data.error);return data}
+async function onlineAction(action,payload={}){
+ try{
+  let r=await api(action,{room_code:online.code,...payload});
+  if(r?.state || typeof r?.status==="string") renderOnline(r);
+  else if(r?.message) $("onlineMsg").textContent=r.message;
+  else {
+   const msg="サーバー応答に state がありません。Edge Function「game」が最新コードでデプロイされているか確認してください。";
+   $("onlineMsg").textContent=msg; $("gameMsg").textContent=msg;
+   console.error("Unexpected game response:",r);
+  }
+ }
+ catch(e){$("gameMsg").textContent=e.message||String(e);$("onlineMsg").textContent=e.message||String(e);console.error(e)}
+}
+$("createRoom").onclick=async()=>{
+ try{await ensureAuth();let r=await api("create_room",{nickname:safeName($("nickname").value)});
+  online.code=r.room_code;online.isHost=true;$("lobbyCode").textContent=r.room_code;
+  if(!r?.state) throw Error("部屋作成の応答に state がありません。Edge Function「game」を最新コードで再デプロイしてください。");
+  renderOnline(r);startPolling()}
+ catch(e){$("onlineMsg").textContent=e.message}
+};
+$("joinRoom").onclick=async()=>{
+ try{await ensureAuth();online.code=$("roomCode").value.trim().toUpperCase();online.isHost=false;let r=await api("join_room",{room_code:online.code,nickname:safeName($("nickname").value)});
+  if(!r?.state) throw Error("参加処理の応答に state がありません。Edge Function「game」を最新コードで再デプロイしてください。");
+  renderOnline(r);startPolling()}
+ catch(e){$("onlineMsg").textContent=e.message}
+};
+$("saveTopic").onclick=()=>onlineAction("set_topic",{topic:$("onlineTopic").value.trim()});
+$("registerOnlineAnswer").onclick=()=>{entryMode="online";$("entryTitle").textContent="自分の答え";$("entryInstruction").textContent="ほかの人に見られないように答えを入力してください。";$("answerInput").value="";$("entryError").textContent="";show("privateEntry")};
+$("startOnline").onclick=()=>onlineAction("start",{});
+$("leaveRoom").onclick=async()=>{if(online.poll)clearInterval(online.poll);online.code=null;show("setup")};
+function startPolling(){if(online.poll)clearInterval(online.poll);online.poll=setInterval(async()=>{if(!online.code)return;try{let r=await api("sync",{room_code:online.code});renderOnline(r)}catch(e){console.error("Room sync failed:",e);$("onlineMsg").textContent=e.message||String(e)}},1600)}
+$("letterGrid").innerHTML=hira.map(c=>`<button data-letter="${c}">${c}</button>`).join("");
+$("letterGrid").querySelectorAll("[data-letter]").forEach(b=>b.onclick=()=>attack(b.dataset.letter));
+</script></body></html>
