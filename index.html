@@ -119,6 +119,15 @@ function renderPendingBanner(pendingAttack){
  $("finishOpens").classList.toggle("hidden",isMiss);
  $("finishMissTurn").classList.toggle("hidden",!isMiss);
 }
+function finishOfflineIfOver(){
+ const alive=off.players.filter(p=>p.alive);
+ if(alive.length>1)return false;
+ off.pending=null;
+ off.finished=true;
+ $("gameMsg").textContent=alive.length?"ゲーム終了！ "+alive[0].name+" の勝利！":"ゲーム終了！勝者はいません。";
+ renderOffline();
+ return true;
+}
 function getUsedLetters(){
  if(mode==="offline")return off?.usedLetters||[];
  return onlineUsedLetters.get(online.code)||[];
@@ -167,27 +176,34 @@ function openCell(pid,index){
   let p=off.players.find(x=>x.id===pid);if(!p)return;
   if(p.opened.includes(index)){
    p.opened=p.opened.filter(x=>x!==index);
-   if(off.pending?.selected?.[pid])off.pending.selected={...off.pending.selected,[pid]:off.pending.selected[pid].filter(x=>x!==index)};
+   const selected=off.pending?.selected?.[pid]||[],selectedIndex=selected.indexOf(index);
+   if(selectedIndex>=0){
+    const revealed=[...(off.pending.revealed?.[pid]||[])];
+    revealed.splice(selectedIndex,1);
+    off.pending.revealed={...(off.pending.revealed||{}),[pid]:revealed};
+    off.pending.selected={...(off.pending.selected||{}),[pid]:selected.filter(x=>x!==index)};
+   }
    p.alive=true;
   }else{
    p.opened.push(index);
-   if(off.pending?.revealed?.[pid]&&off.pending?.targets?.[pid]){
-    const done=off.pending.revealed[pid];
+   if(off.pending?.targets?.[pid]){
+    const done=off.pending.revealed?.[pid]||[];
     const targets=off.pending.targets[pid];
     if(done.length<targets.length){
-     off.pending.revealed={...off.pending.revealed,[pid]:[...done,targets[done.length]]};
+     off.pending.revealed={...(off.pending.revealed||{}),[pid]:[...done,targets[done.length]]};
      off.pending.selected={...(off.pending.selected||{}),[pid]:[...(off.pending.selected?.[pid]||[]),index]};
     }
    }
    if(p.opened.length>=p.answer.length)p.alive=false;
   }
+  if(finishOfflineIfOver())return;
   renderOffline();
  }else onlineAction("reveal",{player_id:pid,index});
 }
 $("finishOpens").onclick=()=>{
  if(mode==="offline"){
   off.pending=null;
-  if(off.players.filter(p=>p.alive).length<=1){off.finished=true;$("gameMsg").textContent="ゲーム終了！ "+off.players.find(p=>p.alive)?.name+" の勝利！";$("attackPanel").classList.add("hidden");$("rematch").classList.remove("hidden")}
+ if(finishOfflineIfOver())return;
   else if(off.turnCount===1){off.turnCount=2;$("gameMsg").textContent="追加ターン！もう一度攻撃できます。"}
   else{off.turn=(off.turn+1)%off.players.length;while(!off.players[off.turn].alive)off.turn=(off.turn+1)%off.players.length;off.turnCount=1}
   renderOffline();
@@ -196,13 +212,7 @@ $("finishOpens").onclick=()=>{
 $("finishMissTurn").onclick=()=>{
  if(mode==="offline"){
   off.pending=null;
-  const alive=off.players.map((p,i)=>p.alive?i:-1).filter(i=>i>=0);
-  if(alive.length<=1){
-   off.finished=true;
-   $("gameMsg").textContent=alive.length?"ゲーム終了！ "+off.players[alive[0]].name+" の勝利！":"ゲーム終了！勝者はいません。";
-   renderOffline();
-   return;
-  }
+  if(finishOfflineIfOver())return;
   off.turn=(off.turn+1)%off.players.length;
   while(!off.players[off.turn].alive)off.turn=(off.turn+1)%off.players.length;
   off.turnCount=1;
@@ -287,4 +297,3 @@ function startPolling(){if(online.poll)clearInterval(online.poll);online.poll=se
 $("letterGrid").innerHTML=hira.map(c=>`<button data-letter="${c}">${c}</button>`).join("");
 $("letterGrid").querySelectorAll("[data-letter]").forEach(b=>b.onclick=()=>attack(b.dataset.letter));
 </script></body></html>
-```[cite: 1, 2, 3]
