@@ -86,7 +86,7 @@ const sb = window.supabase?.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
 const $=id=>document.getElementById(id);
 const screens=["setup","offlineSetup","onlineSetup","lobby","privateEntry","game"];
 function show(id){screens.forEach(x=>$(x).classList.toggle("hidden",x!==id))}
-let mode="offline", off=null, online={room:null,code:null,isHost:false,user:null,channel:null,poll:null}, pending=null, currentOnlineState=null, entryMode="offline";
+let mode="offline", off=null, online={room:null,code:null,isHost:false,user:null,channel:null,poll:null}, pending=null, currentOnlineState=null, entryMode="offline", keepAnswerEntry=false;
 const onlineUsedLetters=new Map();
 const hira=[..."あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん"];
 function safeName(s){return (s||"").trim().slice(0,12)||"プレイヤー"}
@@ -112,7 +112,7 @@ $("saveAnswer").onclick=async()=>{
  if(mode==="offline"){off.players[off.entry].answer=[...a];off.entry++;beginOfflineEntry()}
  else onlineAction("set_answer",{answer:a});
 };
-$("cancelEntry").onclick=()=>{if(mode==="offline")show("offlineSetup");else show("lobby")};
+$("cancelEntry").onclick=()=>{if(mode==="offline")show("offlineSetup");else{keepAnswerEntry=false;show("lobby")}};
 function renderPendingBanner(pendingAttack){
  $("pendingLetter").textContent=pendingAttack?.letter||"";
  const isMiss=pendingAttack?.hit===false;
@@ -239,12 +239,14 @@ function renderOnline(response){
   $("gameMsg").textContent=msg;
   return;
  }
- currentOnlineState=s;show(s.status==="lobby"?"lobby":"game");
+ currentOnlineState=s;
  if(s.status==="lobby"){
+  show(entryMode==="online"&&keepAnswerEntry?"privateEntry":"lobby");
   $("lobbyCode").textContent=online.code;$("onlineTopic").value=s.topic||"";
   $("lobbyPlayers").innerHTML=(s.players||[]).map(p=>`<div>${p.nickname} ${p.has_answer?"✓ 答え登録済み":"… 入力待ち"}</div>`).join("");
   $("startOnline").disabled=!online.isHost||!(s.players?.length>=2&&s.players.every(p=>p.has_answer));
  }else{
+  show("game");
   $("gameTopic").textContent=s.topic;$("gameRoom").textContent=online.code;
   renderBoard(s.players,s.turn_index,s.pending);
   renderTurn(s.turn_index,s.turn_count,s.players,s.pending);
@@ -266,7 +268,10 @@ async function api(action,payload={}){let session=await ensureAuth();let {data,e
 async function onlineAction(action,payload={}){
  try{
   let r=await api(action,{room_code:online.code,...payload});
-  if(r?.state || typeof r?.status==="string") renderOnline(r);
+  if(r?.state || typeof r?.status==="string"){
+   if(action==="set_answer")keepAnswerEntry=false;
+   renderOnline(r);
+  }
   else if(r?.message) $("onlineMsg").textContent=r.message;
   else {
    const msg="サーバー応答に state がありません。Edge Function「game」が最新コードでデプロイされているか確認してください。";
@@ -290,7 +295,7 @@ $("joinRoom").onclick=async()=>{
  catch(e){$("onlineMsg").textContent=e.message}
 };
 $("saveTopic").onclick=()=>onlineAction("set_topic",{topic:$("onlineTopic").value.trim()});
-$("registerOnlineAnswer").onclick=()=>{entryMode="online";$("entryTitle").textContent="自分の答え";$("entryInstruction").textContent="ほかの人に見られないように答えを入力してください。";$("answerInput").value="";$("entryError").textContent="";show("privateEntry")};
+$("registerOnlineAnswer").onclick=()=>{entryMode="online";keepAnswerEntry=true;$("entryTitle").textContent="自分の答え";$("entryInstruction").textContent="ほかの人に見られないように答えを入力してください。";$("answerInput").value="";$("entryError").textContent="";show("privateEntry")};
 $("startOnline").onclick=()=>onlineAction("start",{});
 $("leaveRoom").onclick=async()=>{if(online.poll)clearInterval(online.poll);online.code=null;show("setup")};
 function startPolling(){if(online.poll)clearInterval(online.poll);online.poll=setInterval(async()=>{if(!online.code)return;try{let r=await api("sync",{room_code:online.code});renderOnline(r)}catch(e){console.error("Room sync failed:",e);$("onlineMsg").textContent=e.message||String(e)}},1600)}
