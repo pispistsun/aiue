@@ -1,184 +1,200 @@
 <!doctype html>
 <html lang="ja">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>あいうえバトル Online</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>あいうえバトル</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
-:root{--ink:#20243a;--muted:#697087;--paper:#f6f7fb;--panel:#fff;--accent:#6558d3;--line:#e4e6ef;--good:#16865b;--bad:#d64d5c}
-*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font-family:system-ui,-apple-system,"Noto Sans JP",sans-serif}
-main{max-width:1000px;margin:auto;padding:22px 16px 50px}header{text-align:center;margin:8px 0 24px}h1{font-size:clamp(26px,5vw,38px);margin:0 0 6px}header p{color:var(--muted);margin:0}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;margin:14px 0;box-shadow:0 5px 18px #2222}
-h2{font-size:19px;margin:0 0 14px}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-input,select,button{font:inherit;border-radius:10px;padding:11px 13px;border:1px solid var(--line)}
-input,select{background:#fff;color:var(--ink);min-width:0}input{flex:1}
-button{background:var(--accent);color:#fff;border:0;font-weight:700;cursor:pointer}
-button.secondary{background:#eef0fa;color:var(--ink)}button.danger{background:var(--bad)}button:disabled{opacity:.4;cursor:not-allowed}
-.small{font-size:13px;color:var(--muted)}.hidden{display:none!important}.status{padding:10px 12px;background:#f0efff;border-radius:10px;color:#5145b5;margin:10px 0}
-#players{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
-.player{border:1px solid var(--line);border-radius:13px;padding:12px;background:#fff}.player.active{border:2px solid var(--accent);background:#f6f4ff}.player.out{opacity:.5}
-.player strong{display:block;margin-bottom:5px}.tag{font-size:12px;color:var(--muted)}
-.words{display:flex;flex-wrap:wrap;gap:8px;margin-top:9px}.word{display:flex;gap:3px;padding:7px;background:#f0f1f7;border-radius:8px}
-.letter{width:27px;height:32px;display:grid;place-items:center;background:#fff;border:1px solid #dfe1ea;border-radius:5px;font-weight:700}
-.letter.open{background:#ffe7a6;border-color:#f0c65e}.letter.blank{color:transparent}
-#kana{display:grid;grid-template-columns:repeat(10,minmax(25px,1fr));gap:5px}
-.kana{padding:8px 2px;background:#fff;color:var(--ink);border:1px solid var(--line);font-size:17px}
-.kana.used{background:#e8e9ef;color:#999;text-decoration:line-through}
-.kana:disabled{opacity:.35}
-#setupWords{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px}
-#setupWords input{width:100%;flex:auto}
-footer{text-align:center;color:var(--muted);font-size:12px;margin-top:25px}
-@media(max-width:520px){main{padding:14px 10px 35px}.panel{padding:14px}#kana{grid-template-columns:repeat(7,minmax(25px,1fr))}.letter{width:24px}}
+:root{font-family:system-ui,-apple-system,"Noto Sans JP",sans-serif;color:#222;background:#f5f7fb}
+*{box-sizing:border-box}body{margin:0;padding:18px}.wrap{max-width:980px;margin:auto}
+h1{text-align:center;margin:8px 0 18px}.panel{background:white;border:1px solid #dce2ec;border-radius:16px;padding:18px;margin:12px 0;box-shadow:0 3px 12px #1725540b}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}button,input,select{font:inherit;border-radius:10px;padding:10px 13px;border:1px solid #c8d0dc}
+button{background:#263b69;color:white;border:0;cursor:pointer;font-weight:650}button.secondary{background:#e9edf5;color:#24324b}button:disabled{opacity:.45;cursor:not-allowed}
+input{background:#fff;min-width:0}input[type=text]{flex:1} .hidden{display:none!important}.muted{color:#667085;font-size:.92rem}
+.big{font-size:1.4rem;font-weight:750}.code{font-size:1.7rem;letter-spacing:.12em;font-weight:800}
+.players{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+.player{border:1px solid #d8deea;border-radius:13px;padding:12px;background:#fbfcff}
+.player.active{border:2px solid #385cc8;background:#f0f4ff}.player.dead{opacity:.48}
+.answer{display:flex;gap:5px;flex-wrap:wrap;margin:9px 0}
+.cell{width:34px;height:40px;padding:0;border:1px solid #aab4c5;background:#34466c;color:white;border-radius:7px;font-size:1.1rem}
+.cell.open{background:#fff;color:#222;border-color:#aab4c5}.cell.pending{background:#f6b93b;color:#222;border-color:#d89412}
+.lettergrid{display:grid;grid-template-columns:repeat(10,minmax(28px,1fr));gap:5px;margin-top:10px}
+.lettergrid button{padding:7px 2px;background:#edf1f8;color:#25334c;border:1px solid #d5dce8}
+.lettergrid button.chosen{background:#385cc8;color:white}.notice{padding:12px;border-radius:10px;background:#eef3ff;margin:10px 0}
+.status{font-weight:700}.danger{color:#b42318}.good{color:#067647}
+@media(max-width:560px){body{padding:9px}.panel{padding:13px}.lettergrid{grid-template-columns:repeat(7,minmax(28px,1fr))}}
 </style>
 </head>
-<body>
-<main>
-<header><h1>あいうえバトル <span style="color:var(--accent)">Online</span></h1><p>部屋番号を共有して、友人とリアルタイム対戦</p></header>
+<body><div class="wrap">
+<h1>あいうえバトル</h1>
+<div class="panel" id="setup">
+  <h2>遊び方を選択</h2>
+  <div class="row"><button id="offlineBtn">オフライン（1台で遊ぶ）</button><button id="onlineBtn" class="secondary">オンライン対戦</button></div>
+  <p class="muted">オフラインは1台の端末を順番に回して遊びます。オンラインは部屋コードを共有して参加します。</p>
+</div>
 
-<section class="panel" id="connectPanel">
-<h2>オンラインルーム</h2>
-<div class="row"><input id="nameInput" maxlength="12" placeholder="ニックネーム"><button id="createBtn">部屋を作る</button></div>
-<div class="row" style="margin-top:9px"><input id="roomInput" maxlength="8" placeholder="部屋番号"><button class="secondary" id="joinBtn">部屋に参加</button></div>
-<p class="small">2〜6人で遊べます。全員が同じ部屋番号を入力してください。</p>
-</section>
+<div class="panel hidden" id="offlineSetup">
+  <h2>オフライン設定</h2>
+  <div class="row"><label>お題 <input id="offTopic" placeholder="例：食べ物"></label><label>人数 <select id="offCount"><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label></div>
+  <div id="offNames"></div><div class="row"><button id="beginOffline">答えの入力へ</button><button class="secondary back">戻る</button></div>
+</div>
 
-<section class="panel hidden" id="roomPanel">
-<div class="row" style="justify-content:space-between"><h2 style="margin:0">ルーム <span id="roomCode"></span></h2><button class="secondary" id="copyBtn">番号をコピー</button></div>
-<div id="connectionStatus" class="status">接続中...</div>
-<h2>参加プレイヤー</h2><div id="roomPlayers"></div>
-<div class="row" style="margin-top:14px"><button id="leaveBtn" class="secondary">退出</button><button id="startBtn" class="hidden">ゲーム開始（ホスト）</button></div>
-</section>
+<div class="panel hidden" id="onlineSetup">
+  <h2>オンライン対戦</h2>
+  <p class="muted">部屋を作るか、友達から共有された部屋コードで参加します。</p>
+  <div class="row"><input id="nickname" placeholder="ニックネーム"><button id="createRoom">部屋を作る</button></div>
+  <div class="row"><input id="roomCode" placeholder="部屋コード（6文字）"><button id="joinRoom" class="secondary">参加する</button></div>
+  <p id="onlineMsg" class="muted"></p><button class="secondary back">戻る</button>
+</div>
 
-<section class="panel hidden" id="setupPanel">
-<h2>自分の答えを登録</h2>
-<p class="small">ひらがなで5つ入力してください。各答えは2〜8文字です。ほかのプレイヤーには答えそのものは表示されません。</p>
-<div id="setupWords"></div>
-<div class="row" style="margin-top:12px"><button id="readyBtn">登録完了</button><span id="readyStatus" class="small"></span></div>
-</section>
+<div class="panel hidden" id="lobby">
+  <h2>待機室</h2><div>部屋コード：<span class="code" id="lobbyCode"></span></div>
+  <div class="row"><label>お題 <input id="onlineTopic" placeholder="ホストがお題を入力"></label><button id="saveTopic" class="secondary">お題を設定</button></div>
+  <div id="lobbyPlayers"></div><div class="row"><button id="registerOnlineAnswer" class="secondary">自分の答えを登録・変更</button><button id="startOnline">ゲーム開始</button><button class="secondary" id="leaveRoom">退出</button></div>
+  <p class="muted">全員が答えを登録すると開始できます。答えは他の参加者には表示されません。</p>
+</div>
 
-<section class="panel hidden" id="gamePanel">
-<div class="row" style="justify-content:space-between"><h2 style="margin:0">対戦盤面</h2><span id="turnLabel" class="status">準備中</span></div>
-<p class="small">自分の番に文字を1つ選びます。その文字が相手の答えにあれば公開されます。自分の答えの文字がすべて公開されると脱落です。</p>
-<div id="gamePlayers" class="gamePlayers"></div>
-<h2 style="margin-top:18px">攻撃する文字を選択</h2><div id="kana"></div>
-<div id="gameMessage" class="status">ゲーム開始を待っています。</div>
-</section>
-<footer>※友人同士で遊ぶための試作版です。ゲーム状態はリアルタイム通信で共有されます。</footer>
-</main>
+<div class="panel hidden" id="privateEntry">
+  <h2 id="entryTitle">答えを入力</h2><p id="entryInstruction"></p>
+  <div class="notice">端末を本人だけが見える向きにして、答えを入力してください。入力後は画面を次の人に渡します。</div>
+  <input id="answerInput" maxlength="12" placeholder="ひらがなで入力（2〜12文字）">
+  <div class="row"><button id="saveAnswer">この答えで登録</button><button class="secondary" id="cancelEntry">戻る</button></div>
+  <p id="entryError" class="danger"></p>
+</div>
+
+<div class="panel hidden" id="game">
+  <div class="row" style="justify-content:space-between"><div><span class="muted">お題</span><div class="big" id="gameTopic"></div></div><div><span class="muted">部屋</span><div id="gameRoom">オフライン</div></div></div>
+  <div class="notice" id="turnNotice"></div>
+  <div id="board" class="players"></div>
+  <div id="attackPanel" class="panel">
+    <h3>攻撃するひらがなを選択</h3><p class="muted">選んだ文字は、脱落していない相手全員に対して判定されます。</p>
+    <div id="letterGrid" class="lettergrid"></div>
+  </div>
+  <div id="openPanel" class="notice hidden"><b>攻撃成功！</b><p>該当する文字があります。対象プレイヤーが自分の答えの文字をクリックしてオープンしてください。</p><div id="openTasks"></div><button id="finishOpens" class="secondary">オープン完了</button></div>
+  <div class="row"><button id="nextTurn" class="secondary hidden">次のプレイヤーへ</button><button id="rematch" class="secondary hidden">もう一度遊ぶ</button><button id="backHome" class="secondary">タイトルへ</button></div>
+  <p id="gameMsg" class="muted"></p>
+</div>
+</div>
 <script>
-(() => {
-  // Supabase project settings
-  const SUPABASE_URL = "https://amvkrdunqmfxtmvtewcs.supabase.co";
-  const SUPABASE_KEY = "sb_publishable_RjQUo-x7SOmb_g1EOCuEpQ_NPzprgcJ";
-  const { createClient } = supabase;
-  const db = createClient(SUPABASE_URL, SUPABASE_KEY);
+const SUPABASE_URL = "https://amvkrdunqmfxtmvtewcs.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_RjQUo-x7SOmb_g1EOCuEpQ_NPzprgcJ";
+const sb = window.supabase?.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+const $=id=>document.getElementById(id);
+const screens=["setup","offlineSetup","onlineSetup","lobby","privateEntry","game"];
+function show(id){screens.forEach(x=>$(x).classList.toggle("hidden",x!==id))}
+let mode="offline", off=null, online={room:null,code:null,isHost:false,user:null,channel:null,poll:null}, pending=null, currentOnlineState=null, entryMode="offline";
+const hira=[..."あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん"];
+function safeName(s){return (s||"").trim().slice(0,12)||"プレイヤー"}
+function renderNameInputs(){let n=+$("offCount").value;$("offNames").innerHTML=Array.from({length:n},(_,i)=>`<div class="row" style="margin-top:7px"><label>プレイヤー${i+1} <input class="offName" value="プレイヤー${i+1}" maxlength="12"></label></div>`).join("")}
+$("offlineBtn").onclick=()=>{mode="offline";renderNameInputs();show("offlineSetup")};
+$("onlineBtn").onclick=()=>{mode="online";show("onlineSetup")};
+$("offCount").onchange=renderNameInputs;
+document.querySelectorAll(".back").forEach(b=>b.onclick=()=>show("setup"));
+$("beginOffline").onclick=()=>{
+ const names=[...document.querySelectorAll(".offName")].map(x=>safeName(x.value));
+ off={topic:$("offTopic").value.trim()||"自由なお題",players:names.map((name,i)=>({id:"p"+i,name,answer:null,opened:[],alive:true})),turn:0,turnCount:1,pending:null,phase:"entry",entry:0,finished:false};
+ beginOfflineEntry();
+};
+function beginOfflineEntry(){
+ if(off.entry>=off.players.length){off.phase="playing";renderOffline();return}
+ $("entryTitle").textContent=off.players[off.entry].name+" の答え";
+ $("entryInstruction").textContent=(off.entry+1)+"人目／"+off.players.length+"人目。ほかの人に見られないように入力してください。";
+ $("answerInput").value="";$("entryError").textContent="";show("privateEntry");
+}
+$("saveAnswer").onclick=async()=>{
+ const a=$("answerInput").value.trim();
+ if(!/^[ぁ-ゖー]{2,12}$/.test(a)){$("entryError").textContent="ひらがな2〜12文字で入力してください。";return}
+ if(mode==="offline"){off.players[off.entry].answer=[...a];off.entry++;beginOfflineEntry()}
+ else onlineAction("set_answer",{answer:a});
+};
+$("cancelEntry").onclick=()=>{if(mode==="offline")show("offlineSetup");else show("lobby")};
+function renderOffline(){show("game");$("gameTopic").textContent=off.topic;$("gameRoom").textContent="オフライン";renderBoard(off.players,off.turn,off.pending);renderTurn(off.turn,off.turnCount,off.players,off.pending);renderLetters();$("rematch").classList.toggle("hidden",!off.finished);let ready=!off.pending||Object.entries(off.pending.targets).every(([pid,idx])=>idx.every(i=>off.players.find(p=>p.id===pid).opened.includes(i)));$("finishOpens").disabled=!ready;}
+function renderBoard(players,turn,pendingAttack){
+ $("board").innerHTML=players.map((p,i)=>{
+ const answerChars=Array.isArray(p.answer)?p.answer:(typeof p.answer==="string"?[...p.answer]:Array.from({length:p.answer_length||0},()=>null));
+ const cells=answerChars.map((c,j)=>{let opened=(p.opened||[]).includes(j),pend=pendingAttack?.targets?.[p.id]?.includes(j),visible=p.visible_letters?.[j]??c;let cannotClick=mode==="online"&&p.id!==online.user?.id;return `<button class="cell ${opened?"open":pend?"pending":""}" ${!pend||opened||cannotClick?"disabled":""} data-player="${p.id}" data-index="${j}">${opened?(visible||"？"):"？"}</button>`}).join("");
+ return `<div class="player ${i===turn?"active":""} ${p.alive===false?"dead":""}"><b>${p.name||p.nickname||"プレイヤー"}</b> ${p.alive===false?"（脱落）":""}<div class="answer">${cells}</div><small>${p.opened?.length||0}/${answerChars.length} 文字オープン</small></div>`
+ }).join("");
+ document.querySelectorAll(".cell[data-player]").forEach(b=>b.onclick=()=>openCell(b.dataset.player,+b.dataset.index));
+}
+function renderTurn(turn,count,players,pendingAttack){let p=players[turn];$("turnNotice").innerHTML=`現在の手番：<b>${p?.name||p?.nickname||"—"}</b>　／　行動 ${count}/2`;$("attackPanel").classList.toggle("hidden",!!pendingAttack||off?.finished===true);$("openPanel").classList.toggle("hidden",!pendingAttack)}
+function renderLetters(){
+ $("letterGrid").innerHTML=hira.map(c=>`<button data-letter="${c}">${c}</button>`).join("");
+ document.querySelectorAll("[data-letter]").forEach(b=>b.onclick=()=>attack(b.dataset.letter));
+}
+function aliveTargets(players,turn){return players.filter((p,i)=>i!==turn&&p.alive!==false)}
+function attack(letter){
+ if(mode==="offline"){
+  if(off.pending)return;
+  const targets={};let hit=false;
+  aliveTargets(off.players,off.turn).forEach(p=>{let idx=[];p.answer.forEach((c,i)=>{if(c===letter&&!p.opened.includes(i))idx.push(i)});if(idx.length){targets[p.id]=idx;hit=true}});
+  if(!hit){off.turn=(off.turn+1)%off.players.length;off.turnCount=1;$("gameMsg").textContent="攻撃失敗。次のプレイヤーへ。"}
+  else{off.pending={letter,targets,openedBy:{}};$("gameMsg").textContent="攻撃成功！対象者が文字をオープンしてください。"}
+  renderOffline();
+ }else onlineAction("attack",{letter});
+}
+function openCell(pid,index){
+ if(mode==="offline"){
+  if(!off.pending?.targets?.[pid]?.includes(index))return;
+  let p=off.players.find(x=>x.id===pid);if(!p.opened.includes(index))p.opened.push(index);
+  if(p.opened.length>=p.answer.length)p.alive=false;
+  renderOffline();
+ }else onlineAction("reveal",{player_id:pid,index});
+}
+$("finishOpens").onclick=()=>{
+ if(mode==="offline"){
+  off.pending=null;
+  if(off.players.filter(p=>p.alive).length<=1){off.finished=true;$("gameMsg").textContent="ゲーム終了！ "+off.players.find(p=>p.alive)?.name+" の勝利！";$("attackPanel").classList.add("hidden");$("rematch").classList.remove("hidden")}
+  else if(off.turnCount===1){off.turnCount=2;$("gameMsg").textContent="追加ターン！もう一度攻撃できます。"}
+  else{off.turn=(off.turn+1)%off.players.length;while(!off.players[off.turn].alive)off.turn=(off.turn+1)%off.players.length;off.turnCount=1}
+  renderOffline();
+ }else onlineAction("finish_reveals",{});
+};
+function openTasks(players,pendingAttack){
+ if(!pendingAttack)return "";
+ return Object.entries(pendingAttack.targets||{}).map(([pid,idx])=>{let p=players.find(x=>x.id===pid);return `<div style="margin:6px 0">${p?.name||"プレイヤー"}：該当するマスをクリック</div>`}).join("");
+}
+$("nextTurn").onclick=()=>{if(mode==="offline"){off.turn=(off.turn+1)%off.players.length;off.turnCount=1;renderOffline()}};
+$("backHome").onclick=()=>{if(online.poll)clearInterval(online.poll);show("setup")};
+$("rematch").onclick=()=>{if(mode==="offline"){let names=off.players.map(p=>p.name);off={topic:off.topic,players:names.map((name,i)=>({id:"p"+i,name,answer:null,opened:[],alive:true})),turn:0,turnCount:1,entry:0,pending:null,finished:false};beginOfflineEntry()}else onlineAction("rematch",{})};
 
-  const $ = id => document.getElementById(id);
-  const kana = [..."あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん"];
-  const id = localStorage.getItem("aiueBattlePlayerId") || crypto.randomUUID();
-  localStorage.setItem("aiueBattlePlayerId", id);
-
-  let room="", channel=null, isHost=false, connected=false, started=false, ready=false;
-  let roster={}, ownWords=[], ownRevealed=[], used=[], currentTurn="", eliminated={};
-  let playersEl=$("roomPlayers");
-
-  function cleanName(v){return (v||"プレイヤー").trim().slice(0,12)||"プレイヤー"}
-  function makeRoom(){return Math.random().toString(36).slice(2,8).toUpperCase()}
-  function show(id,yes=true){$(id).classList.toggle("hidden",!yes)}
-  function send(event,payload){if(channel&&connected) channel.send({type:"broadcast",event,payload});}
-  function playerList(){return Object.values(roster).sort((a,b)=>a.joined-b.joined)}
-  function aliveList(){return playerList().filter(p=>!eliminated[p.id])}
-  function setMessage(s){$("gameMessage").textContent=s}
-  function updateStatus(){ $("connectionStatus").textContent=connected?"接続済み："+playerList().length+"人":"接続中..."; }
-
-  async function enter(code,host){
-    room=code.toUpperCase();isHost=host;roster={};started=false;ready=false;used=[];eliminated={};currentTurn="";
-    $("roomCode").textContent=room;
-    show("connectPanel",false);show("roomPanel");show("setupPanel");show("gamePanel",false);
-    $("setupWords").innerHTML="";
-    for(let i=0;i<5;i++){const input=document.createElement("input");input.maxLength=8;input.placeholder=`答え ${i+1}（2〜8文字）`;input.autocomplete="off";$("setupWords").append(input)}
-    $("readyBtn").disabled=false;$("readyStatus").textContent="";
-    channel=db.channel("aiue-battle-"+room,{config:{broadcast:{self:false},presence:{key:id}}});
-    channel.on("broadcast",{event:"hello"},({payload})=>{if(payload?.id!==id)send("profile",{id,name:cleanName($("nameInput").value),joined:Date.now()})});
-    channel.on("broadcast",{event:"profile"},({payload})=>{if(payload?.id) {roster[payload.id]={...payload};renderPlayers();updateStatus();}});
-    channel.on("broadcast",{event:"ready"},({payload})=>{if(payload?.id){roster[payload.id]={...(roster[payload.id]||{}),...payload,ready:true};renderPlayers();updateStatus();}});
-    channel.on("broadcast",{event:"start"},({payload})=>{if(!started){started=true;currentTurn=payload.first;show("setupPanel",false);show("gamePanel");renderGame();setMessage("ゲーム開始！自分の番になったら文字を選んでください。")}});
-    channel.on("broadcast",{event:"attack"},({payload})=>handleAttack(payload));
-    channel.on("broadcast",{event:"reveal"},({payload})=>{if(payload?.playerId){roster[payload.playerId]??={id:payload.playerId,name:"プレイヤー"};roster[payload.playerId].revealed??=Array.from({length:5},()=>[]);roster[payload.playerId].revealed[payload.wordIndex]=payload.indices;roster[payload.playerId].revealedChars??=[];roster[payload.playerId].revealedChars[payload.wordIndex]=payload.chars;renderGame();}});
-    channel.on("broadcast",{event:"out"},({payload})=>{if(payload?.id){eliminated[payload.id]=true;renderGame();checkWinner();}});
-    channel.on("broadcast",{event:"turn"},({payload})=>{if(payload?.id){currentTurn=payload.id;renderGame();}});
-    channel.on("presence",{event:"sync"},()=>{const state=channel.presenceState();Object.values(state).flat().forEach(p=>{if(p.id)roster[p.id]={...(roster[p.id]||{}),...p}});renderPlayers();updateStatus()});
-    channel.subscribe(async status=>{
-      if(status==="SUBSCRIBED"){
-        connected=true;
-        const me={id,name:cleanName($("nameInput").value),joined:Date.now(),host:isHost,ready:false};
-        roster[id]=me;await channel.track(me);send("profile",me);send("hello",{id});renderPlayers();updateStatus();
-      } else if(status==="CHANNEL_ERROR"||status==="TIMED_OUT"){connected=false;updateStatus();$("connectionStatus").textContent="接続できません。設定を確認してください。"}
-    });
-  }
-  function renderPlayers(){
-    const list=playerList();
-    const html=list.map(p=>`<div class="player ${p.id===currentTurn?'active':''} ${eliminated[p.id]?'out':''}"><strong>${esc(p.name)} ${p.host?'👑':''}</strong><span class="tag">${eliminated[p.id]?'脱落':p.ready?'登録完了':'参加中'}</span></div>`).join("");
-    $("roomPlayers").innerHTML=html;
-    $("startBtn").classList.toggle("hidden",!isHost);
-    $("startBtn").disabled=list.length<2||list.length>6||list.some(p=>!p.ready)||started;
-  }
-  function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-  function validWords(){
-    const vals=[...$("setupWords").querySelectorAll("input")].map(x=>x.value.trim());
-    return vals.length===5&&vals.every(w=>w.length>=2&&w.length<=8&&/^[ぁ-ゖー]+$/.test(w));
-  }
-  $("createBtn").onclick=()=>{if(!cleanName($("nameInput").value)){alert("ニックネームを入力してください");return}enter(makeRoom(),true)};
-  $("joinBtn").onclick=()=>{const code=$("roomInput").value.trim();if(!/^[A-Za-z0-9]{4,8}$/.test(code)){alert("部屋番号を入力してください");return}enter(code,false)};
-  $("copyBtn").onclick=()=>navigator.clipboard?.writeText(room).then(()=>alert("部屋番号をコピーしました"));
-  $("readyBtn").onclick=()=>{if(!validWords()){alert("ひらがな2〜8文字の答えを5つ入力してください");return}
-    ownWords=[...$("setupWords").querySelectorAll("input")].map(x=>x.value.trim());
-    ownRevealed=ownWords.map(w=>Array(w.length).fill(false));ready=true;$("readyBtn").disabled=true;$("readyStatus").textContent="登録完了。ホストの開始を待っています。";
-    roster[id]={...roster[id],ready:true,lengths:ownWords.map(w=>w.length)};send("ready",{id,name:roster[id].name,joined:roster[id].joined,host:isHost,ready:true,lengths:ownWords.map(w=>w.length)});renderPlayers();
-  };
-  $("startBtn").onclick=()=>{const list=playerList();if(list.length<2||list.length>6||list.some(p=>!p.ready))return;
-    started=true;currentTurn=list[0].id;send("start",{first:currentTurn});show("setupPanel",false);show("gamePanel");renderGame();setMessage("ゲーム開始！");
-  };
-  function renderGame(){
-    const list=playerList();
-    $("gamePlayers").innerHTML=list.map(p=>{
-      const mine=p.id===id, masks=mine?ownWords.map((w,i)=>w.split("").map((ch,j)=>`<span class="letter ${ownRevealed[i]?.[j]?'open':'blank'}">${ownRevealed[i]?.[j]?esc(ch):"●"}</span>`).join("")):
-        (p.revealed||[]).map((arr,i)=>{const length=arr?.length||5;return Array.from({length},(_,j)=>`<span class="letter ${arr?.includes(j)?'open':'blank'}">${arr?.includes(j)?esc(p.revealedChars?.[i]?.[j]||'？'):'●'}</span>`).join("")});
-      const wordHtml=mine?masks.map(x=>`<div class="word">${x}</div>`).join(""):(p.revealed||[]).map((arr,i)=>`<div class="word">${Array.from({length:p.lengths?.[i]||arr?.length||5},(_,j)=>`<span class="letter ${arr?.includes(j)?'open':'blank'}">${arr?.includes(j)?esc(p.revealedChars?.[i]?.[j]||'？'):'●'}</span>`).join("")}</div>`).join("");
-      return `<div class="player ${p.id===currentTurn?'active':''} ${eliminated[p.id]?'out':''}"><strong>${esc(p.name)} ${p.id===id?'（あなた）':''} ${p.id===currentTurn?'◀ 手番':''}</strong><span class="tag">${eliminated[p.id]?'脱落':p.id===id?'自分の答え': '公開された文字'}</span><div class="words">${wordHtml}</div></div>`;
-    }).join("");
-    $("turnLabel").textContent=eliminated[id]?"あなたは脱落":currentTurn===id?"あなたの番です":(roster[currentTurn]?.name||"相手")+"の番";
-    $("kana").innerHTML=kana.map(k=>`<button class="kana ${used.includes(k)?'used':''}" data-k="${k}" ${used.includes(k)||currentTurn!==id||eliminated[id]?'disabled':''}>${k}</button>`).join("");
-    $("kana").querySelectorAll("button").forEach(b=>b.onclick=()=>attack(b.dataset.k));
-    renderPlayers();
-  }
-  function attack(k){
-    if(currentTurn!==id||used.includes(k)||eliminated[id])return;
-    send("attack",{by:id,kana:k});handleAttack({by:id,kana:k});renderGame();
-  }
-  function handleAttack(p){
-    if(!p||!p.kana||used.includes(p.kana)&&p.by===id)return;
-    if(!used.includes(p.kana))used.push(p.kana);
-    if(p.by!==id&&ownWords.length){
-      let changed=false;
-      ownWords.forEach((w,wi)=>{[...w].forEach((ch,ci)=>{if(ch===p.kana&&!ownRevealed[wi][ci]){ownRevealed[wi][ci]=true;changed=true}})});
-      if(changed){const revealed=ownRevealed.map(a=>a.map((v,i)=>v?i:-1).filter(i=>i>=0));revealed.forEach((indices,wordIndex)=>send("reveal",{playerId:id,wordIndex,indices,chars:ownWords[wordIndex].split("").map((ch,ci)=>ownRevealed[wordIndex][ci]?ch:null)}));}
-      if(ownRevealed.every((a)=>a.every(Boolean))&&!eliminated[id]){eliminated[id]=true;send("out",{id});}
-    } else if(p.by===id&&ownWords.length){
-      // The attacking player's own words are not revealed by their own attack.
-    }
-    const list=aliveList();
-    if(list.length>1){
-      const all=playerList();let idx=all.findIndex(x=>x.id===p.by);let next=null;
-      for(let n=1;n<=all.length;n++){const candidate=all[(idx+n)%all.length];if(candidate&&!eliminated[candidate.id]){next=candidate.id;break}}
-      if(next){currentTurn=next;if(p.by===id)send("turn",{id:next});}
-    }
-    renderGame();checkWinner();
-  }
-  function checkWinner(){const alive=aliveList();if(started&&alive.length===1){setMessage("🏆 "+alive[0].name+" の勝利！");$("turnLabel").textContent="ゲーム終了";$("kana").querySelectorAll("button").forEach(b=>b.disabled=true)}}
-  $("leaveBtn").onclick=async()=>{if(channel)await db.removeChannel(channel);channel=null;connected=false;show("roomPanel",false);show("setupPanel",false);show("gamePanel",false);show("connectPanel");room=""};
-})();
-</script>
-</body>
-</html>
+function renderOnline(s){
+ currentOnlineState=s;show(s.status==="lobby"?"lobby":"game");
+ if(s.status==="lobby"){
+  $("lobbyCode").textContent=online.code;$("onlineTopic").value=s.topic||"";
+  $("lobbyPlayers").innerHTML=(s.players||[]).map(p=>`<div>${p.nickname} ${p.has_answer?"✓ 答え登録済み":"… 入力待ち"}</div>`).join("");
+  $("startOnline").disabled=!online.isHost||!(s.players?.length>=2&&s.players.every(p=>p.has_answer));
+ }else{
+  $("gameTopic").textContent=s.topic;$("gameRoom").textContent=online.code;
+  renderBoard(s.players,s.turn_index,s.pending);
+  renderTurn(s.turn_index,s.turn_count,s.players,s.pending);
+  $("openTasks").innerHTML=openTasks(s.players,s.pending);
+  $("finishOpens").disabled=!(s.pending?.targets&&Object.keys(s.pending.targets).every(pid=>s.pending.revealed?.[pid]?.length>=s.pending.targets[pid].length));
+  $("attackPanel").classList.toggle("hidden",!!s.pending||s.status!=="playing"||s.turn_user_id!==online.user?.id);
+  $("letterGrid").querySelectorAll("button").forEach(b=>b.disabled=s.turn_user_id!==online.user?.id||!!s.pending);
+  $("rematch").classList.toggle("hidden",s.status!=="finished"||!online.isHost);
+  $("gameMsg").textContent=s.message||"";
+ }
+}
+async function ensureAuth(){if(!sb)throw Error("Supabaseライブラリを読み込めませんでした");let {data,error}=await sb.auth.getSession();if(error)throw error;if(!data.session){let r=await sb.auth.signInAnonymously();if(r.error)throw r.error;data={session:r.data.session}}online.user=data.session.user;return data.session}
+async function api(action,payload={}){let session=await ensureAuth();let {data,error}=await sb.functions.invoke("game",{body:{action,...payload},headers:{Authorization:"Bearer "+session.access_token}});if(error)throw error;if(data?.error)throw Error(data.error);return data}
+async function onlineAction(action,payload={}){
+ try{let r=await api(action,{room_code:online.code,...payload});if(r.state)renderOnline(r.state);else if(r.message)$("onlineMsg").textContent=r.message}
+ catch(e){$("gameMsg").textContent=e.message||String(e);$("onlineMsg").textContent=e.message||String(e)}
+}
+$("createRoom").onclick=async()=>{
+ try{await ensureAuth();let r=await api("create_room",{nickname:safeName($("nickname").value)});online.code=r.room_code;online.isHost=true;$("lobbyCode").textContent=r.room_code;renderOnline(r.state);startPolling()}
+ catch(e){$("onlineMsg").textContent=e.message}
+};
+$("joinRoom").onclick=async()=>{
+ try{await ensureAuth();online.code=$("roomCode").value.trim().toUpperCase();online.isHost=false;let r=await api("join_room",{room_code:online.code,nickname:safeName($("nickname").value)});renderOnline(r.state);startPolling()}
+ catch(e){$("onlineMsg").textContent=e.message}
+};
+$("saveTopic").onclick=()=>onlineAction("set_topic",{topic:$("onlineTopic").value.trim()});
+$("registerOnlineAnswer").onclick=()=>{entryMode="online";$("entryTitle").textContent="自分の答え";$("entryInstruction").textContent="ほかの人に見られないように答えを入力してください。";$("answerInput").value="";$("entryError").textContent="";show("privateEntry")};
+$("startOnline").onclick=()=>onlineAction("start",{});
+$("leaveRoom").onclick=async()=>{if(online.poll)clearInterval(online.poll);online.code=null;show("setup")};
+function startPolling(){if(online.poll)clearInterval(online.poll);online.poll=setInterval(async()=>{if(!online.code)return;try{let r=await api("sync",{room_code:online.code});renderOnline(r.state)}catch(e){}},1600)}
+$("letterGrid").innerHTML=hira.map(c=>`<button data-letter="${c}">${c}</button>`).join("");
+$("letterGrid").querySelectorAll("[data-letter]").forEach(b=>b.onclick=()=>attack(b.dataset.letter));
+</script></body></html>
