@@ -57,7 +57,7 @@ input{background:#fff;min-width:0}input[type=text]{flex:1} .hidden{display:none!
 <div class="panel hidden" id="privateEntry">
   <h2 id="entryTitle">答えを入力</h2><p id="entryInstruction"></p>
   <div class="notice">端末を本人だけが見える向きにして、答えを入力してください。入力後は画面を次の人に渡します。</div>
-  <input id="answerInput" type="password" maxlength="12" autocomplete="off" placeholder="ひらがなで入力（2〜12文字）">
+  <input id="answerInput" type="text" maxlength="12" autocomplete="off" placeholder="ひらがなで入力（2〜12文字）">
   <div class="row"><button id="saveAnswer">この答えで登録</button><button class="secondary" id="cancelEntry">戻る</button></div>
   <p id="entryError" class="danger"></p>
 </div>
