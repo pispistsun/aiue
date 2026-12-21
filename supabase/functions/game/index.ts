@@ -8,6 +8,17 @@ const admin=createClient(supabaseUrl,serviceKey);
 const alphabet=[..."あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをんー"];
 const cardCount=20;
 
+function normalizeCardAnswer(value:string){
+ const small:any={ぁ:"あ",ぃ:"い",ぅ:"う",ぇ:"え",ぉ:"お",ゃ:"や",ゅ:"ゆ",ょ:"よ",ゕ:"か",ゖ:"け",っ:"つ",ゎ:"わ"};
+ let normalized=String(value||"").normalize("NFKC").normalize("NFD")
+  .replace(/[\u3099\u309A\u309B]/g,"").normalize("NFC");
+ return [...normalized].map(c=>{
+  if(c==="ゔ")return "う";
+  if(c>= "\u30A1"&&c<="\u30F6")return String.fromCharCode(c.charCodeAt(0)-0x60);
+  return small[c]||c;
+ }).join("").normalize("NFC").split("").map(c=>small[c]||c).join("");
+}
+
 Deno.serve(async req=>{
  if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
  try{
@@ -69,9 +80,9 @@ Deno.serve(async req=>{
   }
   if(action==="set_answer"){
    if(room.status!=="lobby")return fail("答えの登録期間は終了しています。");
-   const a=String(b.answer||"").trim();
+   const a=normalizeCardAnswer(b.answer);
    const chars=[...a];
-   if(chars.length<2||chars.length>20||chars.some(c=>!alphabet.includes(c)))return fail("濁点・拗音・促音なしのひらがなと長音「ー」で、2〜20文字入力してください。");
+   if(chars.length<2||chars.length>20||chars.some(c=>!alphabet.includes(c)))return fail("日本語を入力してください（カードでは50音と長音に変換されます）。");
    const {error}=await admin.from("aiue_players").update({answer:a,opened:[],alive:true}).eq("room_code",code).eq("user_id",uid);if(error)throw error;
    ({room,players}=await getRoom());return response(room,players);
   }

@@ -89,6 +89,22 @@ function show(id){screens.forEach(x=>$(x).classList.toggle("hidden",x!==id))}
 let mode="offline", off=null, online={room:null,code:null,isHost:false,user:null,channel:null,poll:null}, pending=null, currentOnlineState=null, entryMode="offline", keepAnswerEntry=false;
 const onlineUsedLetters=new Map();
 const hira=[..."あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをんー"];
+function normalizeCardAnswer(value){
+ const small={ぁ:"あ",ぃ:"い",ぅ:"う",ぇ:"え",ぉ:"お",ゃ:"や",ゅ:"ゆ",ょ:"よ",ゕ:"か",ゖ:"け",っ:"つ",ゎ:"わ"};
+ let normalized=String(value||"").normalize("NFKC").normalize("NFD");
+ normalized=normalized.replace(/[\u3099\u309B]/g,"").replace(/[\u309A]/g,"").normalize("NFC");
+ normalized=[...normalized].map(c=>{
+  if(c==="ゔ")return "う";
+  if(c==="ガ"||c==="が")return "か"; if(c==="ギ"||c==="ぎ")return "き"; if(c==="グ"||c==="ぐ")return "く"; if(c==="ゲ"||c==="げ")return "け"; if(c==="ゴ"||c==="ご")return "こ";
+  if(c==="ザ"||c==="ざ")return "さ"; if(c==="ジ"||c==="じ")return "し"; if(c==="ズ"||c==="ず")return "す"; if(c==="ゼ"||c==="ぜ")return "せ"; if(c==="ゾ"||c==="ぞ")return "そ";
+  if(c==="ダ"||c==="だ")return "た"; if(c==="ヂ"||c==="じ")return "し"; if(c==="ヅ"||c==="ず")return "つ"; if(c==="デ"||c==="で")return "て"; if(c==="ド"||c==="ど")return "と";
+  if(c==="バ"||c==="ば")return "は"; if(c==="ビ"||c==="び")return "ひ"; if(c==="ブ"||c==="ぶ")return "ふ"; if(c==="ベ"||c==="べ")return "へ"; if(c==="ボ"||c==="ぼ")return "ほ";
+  if(c==="パ"||c==="ぱ")return "は"; if(c==="ピ"||c==="ぴ")return "ひ"; if(c==="プ"||c==="ぷ")return "ふ"; if(c==="ペ"||c==="ぺ")return "へ"; if(c==="ポ"||c==="ぽ")return "ほ";
+  if(c>= "\u30A1"&&c<="\u30F6"){const code=c.charCodeAt(0)-0x60;return String.fromCharCode(code)}
+  return small[c]||c;
+ }).join("").normalize("NFC");
+ return [...normalized].map(c=>small[c]||c).join("");
+}
 function safeName(s){return (s||"").trim().slice(0,12)||"プレイヤー"}
 function renderNameInputs(){let n=+$("offCount").value;$("offNames").innerHTML=Array.from({length:n},(_,i)=>`<div class="row" style="margin-top:7px"><label>プレイヤー${i+1} <input class="offName" value="プレイヤー${i+1}" maxlength="12"></label></div>`).join("")}
 $("offlineBtn").onclick=()=>{mode="offline";renderNameInputs();show("offlineSetup")};
@@ -108,9 +124,10 @@ function beginOfflineEntry(){
 }
 $("saveAnswer").onclick=async()=>{
  const a=$("answerInput").value.trim();
- const chars=[...a];
- if(chars.length<2||chars.length>20||chars.some(c=>!hira.includes(c))){$("entryError").textContent="濁点・拗音・促音なしのひらがなと長音「ー」で、2〜20文字入力してください。";return}
- if(mode==="offline"){off.players[off.entry].answer=[...a];off.entry++;beginOfflineEntry()}
+ const normalized=normalizeCardAnswer(a);
+ const chars=[...normalized];
+ if(chars.length<2||chars.length>20||chars.some(c=>!hira.includes(c))){$("entryError").textContent="日本語を入力してください（カードでは50音と長音に変換されます）。";return}
+ if(mode==="offline"){off.players[off.entry].answer=chars;off.entry++;beginOfflineEntry()}
  else onlineAction("set_answer",{answer:a});
 };
 $("cancelEntry").onclick=()=>{if(mode==="offline")show("offlineSetup");else{keepAnswerEntry=false;show("lobby")}};
