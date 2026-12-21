@@ -88,7 +88,7 @@ const screens=["setup","offlineSetup","onlineSetup","lobby","privateEntry","game
 function show(id){screens.forEach(x=>$(x).classList.toggle("hidden",x!==id))}
 let mode="offline", off=null, online={room:null,code:null,isHost:false,user:null,channel:null,poll:null}, pending=null, currentOnlineState=null, entryMode="offline", keepAnswerEntry=false;
 const onlineUsedLetters=new Map();
-const hira=[..."あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん"];
+const hira=[..."あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをんー"];
 function safeName(s){return (s||"").trim().slice(0,12)||"プレイヤー"}
 function renderNameInputs(){let n=+$("offCount").value;$("offNames").innerHTML=Array.from({length:n},(_,i)=>`<div class="row" style="margin-top:7px"><label>プレイヤー${i+1} <input class="offName" value="プレイヤー${i+1}" maxlength="12"></label></div>`).join("")}
 $("offlineBtn").onclick=()=>{mode="offline";renderNameInputs();show("offlineSetup")};
@@ -109,7 +109,7 @@ function beginOfflineEntry(){
 $("saveAnswer").onclick=async()=>{
  const a=$("answerInput").value.trim();
  const chars=[...a];
- if(chars.length<2||chars.length>20||chars.some(c=>!hira.includes(c))){$("entryError").textContent="濁点・拗音・促音・長音なしのひらがな2〜20文字で入力してください。";return}
+ if(chars.length<2||chars.length>20||chars.some(c=>!hira.includes(c))){$("entryError").textContent="濁点・拗音・促音なしのひらがなと長音「ー」で、2〜20文字入力してください。";return}
  if(mode==="offline"){off.players[off.entry].answer=[...a];off.entry++;beginOfflineEntry()}
  else onlineAction("set_answer",{answer:a});
 };

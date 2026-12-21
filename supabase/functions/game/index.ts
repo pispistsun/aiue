@@ -5,7 +5,7 @@ const json = (body:unknown,status=200)=>new Response(JSON.stringify(body),{statu
 const supabaseUrl=Deno.env.get("SUPABASE_URL")!;
 const serviceKey=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const admin=createClient(supabaseUrl,serviceKey);
-const alphabet=[..."あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん"];
+const alphabet=[..."あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをんー"];
 const cardCount=20;
 
 Deno.serve(async req=>{
@@ -71,7 +71,7 @@ Deno.serve(async req=>{
    if(room.status!=="lobby")return fail("答えの登録期間は終了しています。");
    const a=String(b.answer||"").trim();
    const chars=[...a];
-   if(chars.length<2||chars.length>20||chars.some(c=>!alphabet.includes(c)))return fail("濁点・拗音・促音・長音なしのひらがな2〜20文字で入力してください。");
+   if(chars.length<2||chars.length>20||chars.some(c=>!alphabet.includes(c)))return fail("濁点・拗音・促音なしのひらがなと長音「ー」で、2〜20文字入力してください。");
    const {error}=await admin.from("aiue_players").update({answer:a,opened:[],alive:true}).eq("room_code",code).eq("user_id",uid);if(error)throw error;
    ({room,players}=await getRoom());return response(room,players);
   }
