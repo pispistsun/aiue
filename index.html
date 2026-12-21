@@ -158,7 +158,17 @@ $("nextTurn").onclick=()=>{if(mode==="offline"){off.turn=(off.turn+1)%off.player
 $("backHome").onclick=()=>{if(online.poll)clearInterval(online.poll);show("setup")};
 $("rematch").onclick=()=>{if(mode==="offline"){let names=off.players.map(p=>p.name);off={topic:off.topic,players:names.map((name,i)=>({id:"p"+i,name,answer:null,opened:[],alive:true})),turn:0,turnCount:1,entry:0,pending:null,finished:false};beginOfflineEntry()}else onlineAction("rematch",{})};
 
-function renderOnline(s){
+function renderOnline(response){
+ const s = response?.state ?? response;
+ if(!s || typeof s !== "object" || typeof s.status !== "string"){
+  const detail = response && typeof response === "object"
+    ? JSON.stringify(Object.keys(response))
+    : String(response);
+  const msg = "サーバーからゲーム状態を受け取れませんでした。Edge Function「game」のデプロイ内容とログを確認してください。受信データ: " + detail;
+  $("onlineMsg").textContent=msg;
+  $("gameMsg").textContent=msg;
+  return;
+ }
  currentOnlineState=s;show(s.status==="lobby"?"lobby":"game");
  if(s.status==="lobby"){
   $("lobbyCode").textContent=online.code;$("onlineTopic").value=s.topic||"";
@@ -179,22 +189,36 @@ function renderOnline(s){
 async function ensureAuth(){if(!sb)throw Error("Supabaseライブラリを読み込めませんでした");let {data,error}=await sb.auth.getSession();if(error)throw error;if(!data.session){let r=await sb.auth.signInAnonymously();if(r.error)throw r.error;data={session:r.data.session}}online.user=data.session.user;return data.session}
 async function api(action,payload={}){let session=await ensureAuth();let {data,error}=await sb.functions.invoke("game",{body:{action,...payload},headers:{Authorization:"Bearer "+session.access_token}});if(error)throw error;if(data?.error)throw Error(data.error);return data}
 async function onlineAction(action,payload={}){
- try{let r=await api(action,{room_code:online.code,...payload});if(r.state)renderOnline(r.state);else if(r.message)$("onlineMsg").textContent=r.message}
- catch(e){$("gameMsg").textContent=e.message||String(e);$("onlineMsg").textContent=e.message||String(e)}
+ try{
+  let r=await api(action,{room_code:online.code,...payload});
+  if(r?.state || typeof r?.status==="string") renderOnline(r);
+  else if(r?.message) $("onlineMsg").textContent=r.message;
+  else {
+   const msg="サーバー応答に state がありません。Edge Function「game」が最新コードでデプロイされているか確認してください。";
+   $("onlineMsg").textContent=msg; $("gameMsg").textContent=msg;
+   console.error("Unexpected game response:",r);
+  }
+ }
+ catch(e){$("gameMsg").textContent=e.message||String(e);$("onlineMsg").textContent=e.message||String(e);console.error(e)}
 }
 $("createRoom").onclick=async()=>{
- try{await ensureAuth();let r=await api("create_room",{nickname:safeName($("nickname").value)});online.code=r.room_code;online.isHost=true;$("lobbyCode").textContent=r.room_code;renderOnline(r.state);startPolling()}
+ try{await ensureAuth();let r=await api("create_room",{nickname:safeName($("nickname").value)});
+  online.code=r.room_code;online.isHost=true;$("lobbyCode").textContent=r.room_code;
+  if(!r?.state) throw Error("部屋作成の応答に state がありません。Edge Function「game」を最新コードで再デプロイしてください。");
+  renderOnline(r);startPolling()}
  catch(e){$("onlineMsg").textContent=e.message}
 };
 $("joinRoom").onclick=async()=>{
- try{await ensureAuth();online.code=$("roomCode").value.trim().toUpperCase();online.isHost=false;let r=await api("join_room",{room_code:online.code,nickname:safeName($("nickname").value)});renderOnline(r.state);startPolling()}
+ try{await ensureAuth();online.code=$("roomCode").value.trim().toUpperCase();online.isHost=false;let r=await api("join_room",{room_code:online.code,nickname:safeName($("nickname").value)});
+  if(!r?.state) throw Error("参加処理の応答に state がありません。Edge Function「game」を最新コードで再デプロイしてください。");
+  renderOnline(r);startPolling()}
  catch(e){$("onlineMsg").textContent=e.message}
 };
 $("saveTopic").onclick=()=>onlineAction("set_topic",{topic:$("onlineTopic").value.trim()});
 $("registerOnlineAnswer").onclick=()=>{entryMode="online";$("entryTitle").textContent="自分の答え";$("entryInstruction").textContent="ほかの人に見られないように答えを入力してください。";$("answerInput").value="";$("entryError").textContent="";show("privateEntry")};
 $("startOnline").onclick=()=>onlineAction("start",{});
 $("leaveRoom").onclick=async()=>{if(online.poll)clearInterval(online.poll);online.code=null;show("setup")};
-function startPolling(){if(online.poll)clearInterval(online.poll);online.poll=setInterval(async()=>{if(!online.code)return;try{let r=await api("sync",{room_code:online.code});renderOnline(r.state)}catch(e){}},1600)}
+function startPolling(){if(online.poll)clearInterval(online.poll);online.poll=setInterval(async()=>{if(!online.code)return;try{let r=await api("sync",{room_code:online.code});renderOnline(r)}catch(e){console.error("Room sync failed:",e);$("onlineMsg").textContent=e.message||String(e)}},1600)}
 $("letterGrid").innerHTML=hira.map(c=>`<button data-letter="${c}">${c}</button>`).join("");
 $("letterGrid").querySelectorAll("[data-letter]").forEach(b=>b.onclick=()=>attack(b.dataset.letter));
 </script></body></html>
