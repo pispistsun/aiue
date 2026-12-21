@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>あいうえバトル</title>
+<title>ひらがなサバイバル</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 :root{font-family:system-ui,-apple-system,"Noto Sans JP",sans-serif;color:#222;background:#f5f7fb}
@@ -26,11 +26,11 @@ input{background:#fff;min-width:0}input[type=text]{flex:1} .hidden{display:none!
 .notice{padding:12px;border-radius:10px;background:#eef3ff;margin:10px 0}
 .pending-letter{font-size:clamp(3.2rem,9vw,6rem);font-weight:900;line-height:1.1;color:#243b63;text-align:center;margin:4px 0 10px}
 .status{font-weight:700}.danger{color:#b42318}.good{color:#067647}
-@media(max-width:560px){body{padding:8px}.panel{padding:12px}.players{grid-template-columns:1fr}.cell{width:clamp(66px,20vw,92px);height:clamp(92px,27vw,122px);font-size:2.2rem}.lettergrid{grid-template-rows:repeat(5,40px);grid-auto-columns:42px}}
+@media(max-width:560px){body{padding:8px}.panel{padding:12px}.players{grid-template-columns:1fr}.cell{width:clamp(66px,20vw,92px);height:clamp(92px,27vw,122px);font-size:2.2rem}.lettergrid{grid-template-rows:repeat(5,40px);grid-auto-columns:minmax(0,1fr);gap:3px;overflow-x:hidden}.lettergrid button{min-width:0;padding:6px 0;font-size:.9rem}}
 </style>
 </head>
 <body><div class="wrap">
-<h1>あいうえバトル</h1>
+<h1>ひらがなサバイバル</h1>
 <div class="panel" id="setup">
   <h2>遊び方を選択</h2>
   <div class="row"><button id="offlineBtn">オフライン（1台で遊ぶ）</button><button id="onlineBtn" class="secondary">オンライン対戦</button></div>
@@ -225,7 +225,7 @@ function openTasks(players,pendingAttack){
  return Object.entries(pendingAttack.targets||{}).map(([pid,idx])=>{let p=players.find(x=>x.id===pid);let done=(pendingAttack.revealed?.[pid]||[]).length;return `<div style="margin:6px 0">${p?.name||p?.nickname||"プレイヤー"}：カードを選んでめくってください（${done}/${idx.length}）</div>`}).join("");
 }
 $("nextTurn").onclick=()=>{if(mode==="offline"){off.turn=(off.turn+1)%off.players.length;off.turnCount=1;renderOffline()}};
-$("backHome").onclick=()=>{if(online.poll)clearInterval(online.poll);show("setup")};
+$("backHome").onclick=()=>{if(!window.confirm("タイトルに戻りますか？ゲームの進行状況は失われます。"))return;if(online.poll)clearInterval(online.poll);show("setup")};
 $("rematch").onclick=()=>{if(mode==="offline"){let names=off.players.map(p=>p.name);off={topic:off.topic,players:names.map((name,i)=>({id:"p"+i,name,answer:null,opened:[],alive:true})),turn:0,turnCount:1,entry:0,pending:null,usedLetters:[],finished:false};beginOfflineEntry()}else{if(online.code)onlineUsedLetters.delete(online.code);onlineAction("rematch",{})}};
 
 function renderOnline(response){
