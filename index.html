@@ -57,7 +57,7 @@ input{background:#fff;min-width:0}input[type=text]{flex:1} .hidden{display:none!
 <div class="panel hidden" id="privateEntry">
   <h2 id="entryTitle">答えを入力</h2><p id="entryInstruction"></p>
   <div class="notice">端末を本人だけが見える向きにして、答えを入力してください。入力後は画面を次の人に渡します。</div>
-  <input id="answerInput" maxlength="12" placeholder="ひらがなで入力（2〜12文字）">
+  <input id="answerInput" type="password" maxlength="12" autocomplete="off" placeholder="ひらがなで入力（2〜12文字）">
   <div class="row"><button id="saveAnswer">この答えで登録</button><button class="secondary" id="cancelEntry">戻る</button></div>
   <p id="entryError" class="danger"></p>
 </div>
@@ -76,8 +76,8 @@ input{background:#fff;min-width:0}input[type=text]{flex:1} .hidden{display:none!
 </div>
 </div>
 <script>
-const SUPABASE_URL = "https://amvkrdunqmfxtmvtewcs.supabase.co";
-const SUPABASE_ANON_KEY = "sb_publishable_RjQUo-x7SOmb_g1EOCuEpQ_NPzprgcJ";
+const SUPABASE_URL = "https://fkwzpwqgptgqckbipqxp.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_U3Hepi5yQ93-jCl1Y-keiA_w0XQbH2r";
 const sb = window.supabase?.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
 const $=id=>document.getElementById(id);
 const screens=["setup","offlineSetup","onlineSetup","lobby","privateEntry","game"];
