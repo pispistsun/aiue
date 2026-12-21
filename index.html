@@ -124,7 +124,7 @@ function renderBoard(players,turn,pendingAttack){
  }).join("");
  document.querySelectorAll(".cell[data-player]").forEach(b=>b.onclick=()=>openCell(b.dataset.player,+b.dataset.index));
 }
-function renderTurn(turn,count,players,pendingAttack){let p=players[turn];$("turnNotice").innerHTML=`現在の手番：<b>${p?.name||p?.nickname||"—"}</b> ／ 行動 ${count}/2`;$("attackPanel").classList.toggle("hidden",!!pendingAttack||vert{}||vert{}off?.finished===true);$("openPanel").classList.toggle("hidden",!pendingAttack)}
+function renderTurn(turn,count,players,pendingAttack){let p=players[turn];$("turnNotice").innerHTML=`現在の手番：<b>${p?.name||p?.nickname||"—"}</b> ／ 行動 ${count}/2`;$("attackPanel").classList.toggle("hidden",!!pendingAttack||off?.finished===true);$("openPanel").classList.toggle("hidden",!pendingAttack)}
 function renderLetters(){
  $("letterGrid").innerHTML=hira.map(c=>`<button data-letter="${c}">${c}</button>`).join("");
  document.querySelectorAll("[data-letter]").forEach(b=>b.onclick=()=>attack(b.dataset.letter));
