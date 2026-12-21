@@ -58,7 +58,7 @@ input{background:#fff;min-width:0}input[type=text]{flex:1} .hidden{display:none!
 <div class="panel hidden" id="privateEntry">
   <h2 id="entryTitle">答えを入力</h2><p id="entryInstruction"></p>
   <div class="notice">端末を本人だけが見える向きにして、答えを入力してください。入力後は画面を次の人に渡します。</div>
-  <input id="answerInput" type="text" lang="ja" inputmode="text" maxlength="12" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ひらがなで入力（2〜12文字）">
+  <input id="answerInput" type="text" lang="ja" inputmode="text" maxlength="20" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="基本のひらがなで入力（2〜20文字）">
   <div class="row"><button id="saveAnswer">この答えで登録</button><button class="secondary" id="cancelEntry">戻る</button></div>
   <p id="entryError" class="danger"></p>
 </div>
@@ -104,7 +104,8 @@ function beginOfflineEntry(){
 }
 $("saveAnswer").onclick=async()=>{
  const a=$("answerInput").value.trim();
- if(!/^[ぁ-ゖー]{2,12}$/.test(a)){$("entryError").textContent="ひらがな2〜12文字で入力してください。";return}
+ const chars=[...a];
+ if(chars.length<2||chars.length>20||chars.some(c=>!hira.includes(c))){$("entryError").textContent="濁点・拗音・促音・長音なしのひらがな2〜20文字で入力してください。";return}
  if(mode==="offline"){off.players[off.entry].answer=[...a];off.entry++;beginOfflineEntry()}
  else onlineAction("set_answer",{answer:a});
 };

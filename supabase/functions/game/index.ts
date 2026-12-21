@@ -70,7 +70,8 @@ Deno.serve(async req=>{
   if(action==="set_answer"){
    if(room.status!=="lobby")return fail("答えの登録期間は終了しています。");
    const a=String(b.answer||"").trim();
-   if(!/^[ぁ-ゖー]{2,20}$/.test(a))return fail("ひらがな2〜20文字で入力してください。");
+   const chars=[...a];
+   if(chars.length<2||chars.length>20||chars.some(c=>!alphabet.includes(c)))return fail("濁点・拗音・促音・長音なしのひらがな2〜20文字で入力してください。");
    const {error}=await admin.from("aiue_players").update({answer:a,opened:[],alive:true}).eq("room_code",code).eq("user_id",uid);if(error)throw error;
    ({room,players}=await getRoom());return response(room,players);
   }
