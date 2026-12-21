@@ -143,7 +143,7 @@ function renderBoard(players,turn,pendingAttack){
  }).join("");
  document.querySelectorAll(".cell[data-player]").forEach(b=>b.onclick=()=>openCell(b.dataset.player,+b.dataset.index));
 }
-function renderTurn(turn,count,players,pendingAttack){let p=players[turn];$("turnNotice").innerHTML=`現在の手番：<b>${p?.name||p?.nickname||"—"}</b> ／ 行動 ${count}/2`;$("attackPanel").classList.toggle("hidden",!!pendingAttack||off?.finished===true);$("openPanel").classList.toggle("hidden",!pendingAttack)}
+function renderTurn(turn,count,players,pendingAttack){let p=players[turn],notice=$("turnNotice"),name=document.createElement("b");notice.replaceChildren(document.createTextNode("現在の手番："));name.textContent=p?.name||p?.nickname||"—";notice.append(name,document.createTextNode(` ／ 行動 ${count}/2`));$("attackPanel").classList.toggle("hidden",!!pendingAttack||off?.finished===true);$("openPanel").classList.toggle("hidden",!pendingAttack)}
 function renderLetters(){
  const used=getUsedLetters();
  const hasUsed=c=>used instanceof Set?used.has(c):used.includes(c);
@@ -196,6 +196,13 @@ $("finishOpens").onclick=()=>{
 $("finishMissTurn").onclick=()=>{
  if(mode==="offline"){
   off.pending=null;
+  const alive=off.players.map((p,i)=>p.alive?i:-1).filter(i=>i>=0);
+  if(alive.length<=1){
+   off.finished=true;
+   $("gameMsg").textContent=alive.length?"ゲーム終了！ "+off.players[alive[0]].name+" の勝利！":"ゲーム終了！勝者はいません。";
+   renderOffline();
+   return;
+  }
   off.turn=(off.turn+1)%off.players.length;
   while(!off.players[off.turn].alive)off.turn=(off.turn+1)%off.players.length;
   off.turnCount=1;
