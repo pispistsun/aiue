@@ -70,7 +70,7 @@ input{background:#fff;min-width:0}input[type=text]{flex:1} .hidden{display:none!
     <h3>攻撃するひらがなを選択</h3><p class="muted">選んだ文字は、脱落していない相手全員に対して判定されます。攻撃された人は、該当するカード以外を選んでしまってもOKです。</p>
     <div id="letterGrid" class="lettergrid"></div>
   </div>
-  <div id="openPanel" class="notice hidden"><b>攻撃成功！</b><p>該当する文字があります。対象プレイヤーは自分のカードから好きなものを選んでめくってください。間違ったカードを選ぶのもゲームの面白さです。</p><div id="openTasks"></div><button id="finishOpens" class="secondary">オープン完了</button></div>
+  <div id="openPanel" class="notice hidden"></p><div id="openTasks"></div><button id="finishOpens" class="secondary">オープン完了</button></div>
   <div class="row"><button id="nextTurn" class="secondary hidden">次のプレイヤーへ</button><button id="rematch" class="secondary hidden">もう一度遊ぶ</button><button id="backHome" class="secondary">タイトルへ</button></div>
   <p id="gameMsg" class="muted"></p>
 </div>
