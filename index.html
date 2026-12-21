@@ -233,7 +233,7 @@ async function onlineAction(action,payload={}){
    console.error("Unexpected game response:",r);
   }
  }
- catch(e){$("gameMsg").textContent=e.message||vert{}||vert{}String(e);$("onlineMsg").textContent=e.message||String(e);console.error(e)}
+ catch(e){$("gameMsg").textContent=e.message||String(e);$("onlineMsg").textContent=e.message||String(e);console.error(e)}
 }
 $("createRoom").onclick=async()=>{
  try{await ensureAuth();let r=await api("create_room",{nickname:safeName($("nickname").value)});
