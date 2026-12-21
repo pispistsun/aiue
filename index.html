@@ -135,7 +135,7 @@ function attack(letter){
   if(off.pending)return;
   const targets={};let hit=false;
   aliveTargets(off.players,off.turn).forEach(p=>{let idx=[];p.answer.forEach((c,i)=>{if(c===letter&&!p.opened.includes(i))idx.push(i)});if(idx.length){targets[p.id]=idx;hit=true}});
-  if(!hit){off.pending={letter,hit:false,targets:{},revealed:{},selected:{}};pendingAttack="";$("gameMsg").textContent=""}
+  if(!hit){off.pending={letter,hit:false,targets:{},revealed:{},selected:{}};$( "gameMsg").textContent=""}
   else{off.pending={letter,hit:true,targets,revealed:{},selected:{}};$("gameMsg").textContent=""}
   renderOffline();
  }else onlineAction("attack",{letter});
