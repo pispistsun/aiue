@@ -6,8 +6,6 @@ const supabaseUrl=Deno.env.get("SUPABASE_URL")!;
 const serviceKey=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const admin=createClient(supabaseUrl,serviceKey);
 const alphabet=[..."あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをんー"];
-const cardCount=20;
-
 function normalizeCardAnswer(value:string){
  const small:any={ぁ:"あ",ぃ:"い",ぅ:"う",ぇ:"え",ぉ:"お",ゃ:"や",ゅ:"ゆ",ょ:"よ",ゕ:"か",ゖ:"け",っ:"つ",ゎ:"わ"};
  let normalized=String(value||"").normalize("NFKC").normalize("NFD")
@@ -42,8 +40,11 @@ Deno.serve(async req=>{
   function view(room:any,players:any[]){
    return {topic:room.topic,status:room.status,turn_user_id:room.turn_user_id,turn_count:room.turn_count,pending:room.pending,message:room.message,
     turn_index:players.findIndex(p=>p.user_id===room.turn_user_id),
-    players:players.map(p=>({id:p.user_id,nickname:p.nickname,alive:p.alive,opened:p.opened||[],has_answer:!!p.answer,
-      visible_letters:Array.from({length:cardCount},(_,i)=>p.answer&&((p.opened||[]).includes(i))?[...p.answer][i]??null:null)}))};
+    players:players.map(p=>{
+     const answer=[...(p.answer||"")];
+     return {id:p.user_id,nickname:p.nickname,alive:p.alive,opened:p.opened||[],has_answer:!!p.answer,
+      visible_letters:Array.from({length:answer.length},(_,i)=>((p.opened||[]).includes(i))?answer[i]??null:null)};
+    })};
   }
   async function response(room:any,players:any[]){return json({state:view(room,players)});}
   async function saveRoom(patch:any){const {error}=await admin.from("aiue_rooms").update({...patch,updated_at:new Date().toISOString()}).eq("room_code",code);if(error)throw error;}
@@ -118,7 +119,7 @@ Deno.serve(async req=>{
    if(!targetIndexes.length)return fail("このプレイヤーには選択対象がありません。");
    const own=players.find(p=>p.user_id===uid)!;
    const answer=[...(own.answer||"")];
-   if(!Number.isInteger(idx)||idx<0||idx>=cardCount)return fail("カードの指定が正しくありません。");
+   if(!Number.isInteger(idx)||idx<0||idx>=answer.length)return fail("カードの指定が正しくありません。");
    let opened=[...(own.opened||[])];
    let revealed=[...alreadyRevealed];
    let nextSelected=[...selected];
@@ -133,7 +134,7 @@ Deno.serve(async req=>{
     nextSelected.push(idx);
     revealed.push(targetIndexes[alreadyRevealed.length]);
    }
-   const {error}=await admin.from("aiue_players").update({opened,alive:opened.length<cardCount}).eq("room_code",code).eq("user_id",uid);if(error)throw error;
+   const {error}=await admin.from("aiue_players").update({opened,alive:!answer.every((_,i)=>opened.includes(i))}).eq("room_code",code).eq("user_id",uid);if(error)throw error;
    const revealedMap={...(room.pending.revealed||{}),[uid]:revealed};
    const selectedMap={...(room.pending.selected||{}),[uid]:nextSelected};
    await saveRoom({pending:{...room.pending,revealed:revealedMap,selected:selectedMap}});
