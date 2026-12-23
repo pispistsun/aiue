@@ -179,7 +179,7 @@ function renderOffline(){show("game");$("gameTopic").textContent=off.topic;$("ga
 function renderBoard(players,turn,pendingAttack){
  const freeMode=mode==="offline";
  $("board").innerHTML=players.map((p,i)=>{
- const answerChars=Array.isArray(p.answer)?p.answer:(typeof p.answer==="string"?[...p.answer]:(Array.isArray(p.visible_letters)?p.visible_letters:[]));
+ const answerChars=Array.from({length:20},(_,j)=>Array.isArray(p.answer)?p.answer[j]??null:(typeof p.answer==="string"?[...p.answer][j]??null:(Array.isArray(p.visible_letters)?p.visible_letters[j]??null:null)));
  const cells=answerChars.map((c,j)=>{let opened=(p.opened||[]).includes(j),targets=pendingAttack?.targets?.[p.id]||[],done=pendingAttack?.revealed?.[p.id]||[],canChoose=targets.length>done.length,selected=pendingAttack?.selected?.[p.id]||[],canClick=freeMode?true:(!!pendingAttack&&pendingAttack.hit!==false&&p.alive!==false&&(mode!=="online"||p.id===online.user?.id)&&((opened&&selected.includes(j))||(!opened&&canChoose))),visible=p.visible_letters?.[j]??c;return `<button class="cell ${opened?"open":""}" ${!canClick?"disabled":""} data-player="${p.id}" data-index="${j}">${opened?(visible??"　"):"？"}</button>`}).join("");
  return `<div class="player ${i===turn?"active":""} ${p.alive===false?"dead":""}"><b>${p.name||p.nickname||"プレイヤー"}</b> ${p.alive===false?"（脱落）":""}<div class="answer">${cells}</div><small>${p.opened?.length||0}枚オープン</small></div>`
  }).join("");
@@ -209,7 +209,7 @@ function openCell(pid,index){
  gameNotice="";$("gameMsg").textContent="";
  if(mode==="offline"){
   let p=off.players.find(x=>x.id===pid);if(!p)return;
-  if(index<0||index>=p.answer.length)return;
+  if(index<0||index>=20)return;
   if(p.opened.includes(index)){
    p.opened=p.opened.filter(x=>x!==index);
    const selected=off.pending?.selected?.[pid]||[],selectedIndex=selected.indexOf(index);
@@ -219,7 +219,6 @@ function openCell(pid,index){
     off.pending.revealed={...(off.pending.revealed||{}),[pid]:revealed};
     off.pending.selected={...(off.pending.selected||{}),[pid]:selected.filter(x=>x!==index)};
    }
-   p.alive=true;
   }else{
    p.opened.push(index);
    if(off.pending?.targets?.[pid]){
@@ -230,8 +229,8 @@ function openCell(pid,index){
      off.pending.selected={...(off.pending.selected||{}),[pid]:[...(off.pending.selected?.[pid]||[]),index]};
     }
    }
-   if(p.answer.every((_,i)=>p.opened.includes(i)))p.alive=false;
   }
+  p.alive=p.opened.length<p.answer.length;
   if(finishOfflineIfOver())return;
   renderOffline();
  }else onlineAction("reveal",{player_id:pid,index});
