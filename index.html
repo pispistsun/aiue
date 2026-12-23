@@ -5,16 +5,16 @@
 <title>ひらがなサバイバル</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
-:root{font-family:system-ui,-apple-system,"Noto Sans JP",sans-serif;color:#222;background:#f5f7fb}
-*{box-sizing:border-box}body{margin:0;padding:18px}.wrap{max-width:1440px;margin:auto}
-h1{text-align:center;margin:8px 0 18px}.panel{background:white;border:1px solid #dce2ec;border-radius:16px;padding:18px;margin:12px 0;box-shadow:0 3px 12px #1725540b}
+:root{font-family:system-ui,-apple-system,"Noto Sans JP",sans-serif;color:#26334a;background:#f4f2ff}
+*{box-sizing:border-box}body{margin:0;padding:18px;background:radial-gradient(ellipse at top left,#e4eaff 0,transparent 42%),radial-gradient(ellipse at bottom right,#ffeddf 0,transparent 38%),#f7f6fc;min-height:100vh}.wrap{max-width:1440px;margin:auto}
+h1{text-align:center;margin:8px 0 18px;color:#303e73;letter-spacing:.04em}.panel{background:#fff;border:1px solid #e2e5f0;border-radius:18px;padding:18px;margin:12px 0;box-shadow:0 5px 18px #303b6b12}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}button,input,select{font:inherit;border-radius:10px;padding:10px 13px;border:1px solid #c8d0dc}
 button{background:#263b69;color:white;border:0;cursor:pointer;font-weight:650}button.secondary{background:#e9edf5;color:#24324b}button:disabled{opacity:.45;cursor:not-allowed}
 input{background:#fff;min-width:0}input[type=text]{flex:1} .hidden{display:none!important}.muted{color:#667085;font-size:.92rem}
 .big{font-size:1.4rem;font-weight:750}.code{font-size:1.7rem;letter-spacing:.12em;font-weight:800}
 .players{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px}
-.player{border:1px solid #cbd5e1;border-radius:16px;padding:16px;background:#fbfcff;min-width:0}
-.player.active{border:2px solid #385cc8;background:#f0f4ff}.player.dead{opacity:.48}
+.player{border:1px solid #d8ddec;border-radius:16px;padding:16px;background:linear-gradient(150deg,#fff,#f7f8ff);min-width:0;transition:border-color .15s,box-shadow .15s}
+.player.active{border:3px solid #6654d9;background:linear-gradient(145deg,#f1efff,#fff);box-shadow:0 0 0 4px #6654d926,0 6px 18px #303b6b16}.player.active>b::after{content:"手番";display:inline-block;margin-left:8px;padding:3px 9px;border-radius:999px;background:#6654d9;color:white;font-size:.78rem;vertical-align:2px}.player.dead{opacity:.48}
 .answer{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:6px;margin:14px 0;align-items:center}
 .cell{width:100%;height:clamp(104px,11vw,148px);padding:0;border:3px solid #243b63;background:linear-gradient(145deg,#405b8b,#243b63);color:white;border-radius:13px;font-size:clamp(1.4rem,2.8vw,3.2rem);font-weight:800;box-shadow:0 4px 9px #17255425;transition:transform .12s,box-shadow .12s}.cell:disabled{opacity:1;cursor:default}.cell:not(:disabled){cursor:pointer}.cell:not(:disabled):hover{transform:translateY(-3px);box-shadow:0 7px 14px #17255430}
 .cell.open{background:#fff;color:#243b63;border:3px solid #9aa9bd;box-shadow:none}.cell.pending{background:linear-gradient(145deg,#405b8b,#243b63);color:white;border-color:#243b63}
@@ -23,7 +23,10 @@ input{background:#fff;min-width:0}input[type=text]{flex:1} .hidden{display:none!
 .lettergrid button.chosen{background:#385cc8;color:white}
 .lettergrid button.used{background:#dbe4f3;color:#52607a;border-color:#9aa9bd}
 .lettergrid button.used::after{content:"・";position:absolute;top:1px;right:4px;font-size:.85rem;color:#263b69}
-.notice{padding:12px;border-radius:10px;background:#eef3ff;margin:10px 0}
+.notice{padding:12px;border-radius:12px;background:linear-gradient(100deg,#eff0ff,#f1f8ff);border:1px solid #dce2ff;margin:10px 0}
+.turn-banner{padding:16px 18px;border:2px solid #7565df;background:linear-gradient(105deg,#ebe9ff,#f5f2ff 58%,#e8f7ff);color:#333b76;font-size:1.15rem;box-shadow:0 5px 15px #6654d926}
+.turn-banner b{font-size:1.35rem;color:#4537ae}.game-message{padding:12px 16px;border-radius:12px;background:#fff4e8;border:1px solid #f2cf9e;color:#854a0e;font-weight:700;min-height:46px}.game-message:empty{display:none}
+.open-instruction{font-weight:700;color:#34447d}
 .pending-letter{font-size:clamp(3.2rem,9vw,6rem);font-weight:900;line-height:1.1;color:#243b63;text-align:center;margin:4px 0 10px}
 .status{font-weight:700}.danger{color:#b42318}.good{color:#067647}
 @media(max-width:560px){body{padding:8px}.panel{padding:12px}.players{grid-template-columns:1fr}.answer{gap:3px}.cell{width:100%;height:clamp(56px,17vw,92px);border-width:2px;border-radius:8px;font-size:clamp(1.15rem,6vw,2.2rem)}.lettergrid{grid-template-rows:repeat(5,40px);grid-auto-columns:minmax(0,1fr);gap:3px;overflow-x:hidden}.lettergrid button{min-width:0;padding:6px 0;font-size:.9rem}}
@@ -39,7 +42,7 @@ input{background:#fff;min-width:0}input[type=text]{flex:1} .hidden{display:none!
 
 <div class="panel hidden" id="offlineSetup">
   <h2>オフライン設定</h2>
-  <div class="row"><label>お題 <input id="offTopic" placeholder="例：食べ物"></label><label>人数 <select id="offCount"><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label></div>
+  <div class="row"><label>お題 <input id="offTopic" placeholder="例：食べ物"></label><button type="button" class="secondary" id="randomOffTopic">ランダムなお題</button><label>人数 <select id="offCount"><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label></div>
   <div id="offNames"></div><div class="row"><button id="beginOffline">答えの入力へ</button><button class="secondary back">戻る</button></div>
 </div>
 
@@ -53,7 +56,7 @@ input{background:#fff;min-width:0}input[type=text]{flex:1} .hidden{display:none!
 
 <div class="panel hidden" id="lobby">
   <h2>待機室</h2><div>部屋コード：<span class="code" id="lobbyCode"></span></div>
-  <div class="row"><label>お題 <input id="onlineTopic" placeholder="ホストがお題を入力"></label><button id="saveTopic" class="secondary">お題を設定</button></div>
+  <div class="row"><label>お題 <input id="onlineTopic" placeholder="ホストがお題を入力"></label><button id="randomOnlineTopic" class="secondary">ランダムなお題</button><button id="saveTopic" class="secondary">お題を設定</button></div>
   <div id="lobbyPlayers"></div><div class="row"><button id="registerOnlineAnswer" class="secondary">自分の答えを登録・変更</button><button id="startOnline">ゲーム開始</button><button class="secondary" id="leaveRoom">退出</button></div>
   <p class="muted">全員が答えを登録すると開始できます。答えは他の参加者には表示されません。</p>
 </div>
@@ -68,15 +71,15 @@ input{background:#fff;min-width:0}input[type=text]{flex:1} .hidden{display:none!
 
 <div class="panel hidden" id="game">
   <div class="row" style="justify-content:space-between"><div><span class="muted">お題</span><div class="big" id="gameTopic"></div></div><div><span class="muted">部屋</span><div id="gameRoom">オフライン</div></div></div>
-  <div class="notice" id="turnNotice"></div>
+  <div class="notice turn-banner" id="turnNotice" aria-live="polite"></div>
   <div id="board" class="players"></div>
   <div id="attackPanel" class="panel">
     <h3>攻撃するひらがなを選択</h3><p class="muted">選んだ文字は、脱落していない相手全員に対して判定されます。攻撃された人は、該当するカード以外を選んでしまってもOKです。</p>
     <div id="letterGrid" class="lettergrid"></div>
   </div>
-  <div id="openPanel" class="notice hidden"><div id="pendingLetter" class="pending-letter"></div><div id="openTasks"></div><button id="finishOpens" class="secondary">オープン完了</button><button id="finishMissTurn" class="secondary hidden">ターン終了</button></div>
+  <div id="openPanel" class="notice hidden"><div class="muted" style="text-align:center">指定されたひらがな</div><div id="pendingLetter" class="pending-letter"></div><div id="openTasks" class="open-instruction"></div><button id="finishOpens" class="secondary">オープン完了</button><button id="finishMissTurn" class="secondary hidden">ターン終了</button></div>
   <div class="row"><button id="nextTurn" class="secondary hidden">次のプレイヤーへ</button><button id="rematch" class="secondary hidden">もう一度遊ぶ</button><button id="backHome" class="secondary">タイトルへ</button></div>
-  <p id="gameMsg" class="muted"></p>
+  <p id="gameMsg" class="game-message" role="status" aria-live="assertive"></p>
 </div>
 </div>
 <script>
@@ -86,9 +89,19 @@ const sb = window.supabase?.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
 const $=id=>document.getElementById(id);
 const screens=["setup","offlineSetup","onlineSetup","lobby","privateEntry","game"];
 function show(id){screens.forEach(x=>$(x).classList.toggle("hidden",x!==id))}
-let mode="offline", off=null, online={room:null,code:null,isHost:false,user:null,channel:null,poll:null}, pending=null, currentOnlineState=null, entryMode="offline", keepAnswerEntry=false;
+let mode="offline", off=null, online={room:null,code:null,isHost:false,user:null,channel:null,poll:null}, pending=null, currentOnlineState=null, entryMode="offline", keepAnswerEntry=false, gameNotice="";
 const onlineUsedLetters=new Map();
 const hira=[..."あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをんー"];
+const topics=["食べ物","動物","くだもの","野菜","乗り物","スポーツ","学校にあるもの","家にあるもの","海の生き物","色","お菓子","職業","場所","身につけるもの","ゲーム・アニメのキャラクター"];
+function chooseRandomTopic(inputId){
+ const input=$(inputId), choices=topics.filter(topic=>topic!==input.value.trim());
+ const pool=choices.length?choices:topics;
+ input.value=pool[Math.floor(Math.random()*pool.length)];
+}
+function hasUnopenedTargets(pendingAttack){
+ return Object.entries(pendingAttack?.targets||{}).some(([pid,targets])=>(pendingAttack.revealed?.[pid]||[]).length<targets.length);
+}
+function showGameNotice(message){gameNotice=message;$("gameMsg").textContent=message}
 function normalizeCardAnswer(value){
  const small={ぁ:"あ",ぃ:"い",ぅ:"う",ぇ:"え",ぉ:"お",ゃ:"や",ゅ:"ゆ",ょ:"よ",ゕ:"か",ゖ:"け",っ:"つ",ゎ:"わ"};
  let normalized=String(value||"").normalize("NFKC").normalize("NFD");
@@ -110,6 +123,8 @@ function renderNameInputs(){let n=+$("offCount").value;$("offNames").innerHTML=A
 $("offlineBtn").onclick=()=>{mode="offline";renderNameInputs();show("offlineSetup")};
 $("onlineBtn").onclick=()=>{mode="online";show("onlineSetup")};
 $("offCount").onchange=renderNameInputs;
+$("randomOffTopic").onclick=()=>chooseRandomTopic("offTopic");
+$("randomOnlineTopic").onclick=()=>chooseRandomTopic("onlineTopic");
 document.querySelectorAll(".back").forEach(b=>b.onclick=()=>show("setup"));
 $("beginOffline").onclick=()=>{
  const names=[...document.querySelectorAll(".offName")].map(x=>safeName(x.value));
@@ -160,7 +175,7 @@ function markUsedLetter(letter){
   onlineUsedLetters.set(online.code,set);
  }
 }
-function renderOffline(){show("game");$("gameTopic").textContent=off.topic;$("gameRoom").textContent="オフライン";renderBoard(off.players,off.turn,off.pending);renderTurn(off.turn,off.turnCount,off.players,off.pending);renderPendingBanner(off.pending);$("openTasks").innerHTML=openTasks(off.players,off.pending);renderLetters();$("rematch").classList.toggle("hidden",!off.finished);let ready=!off.pending||off.pending.hit===false||Object.entries(off.pending.targets||{}).every(([pid,idx])=>(off.pending.revealed?.[pid]||[]).length>=idx.length);$("finishOpens").disabled=!ready;}
+function renderOffline(){show("game");$("gameTopic").textContent=off.topic;$("gameRoom").textContent="オフライン";renderBoard(off.players,off.turn,off.pending);renderTurn(off.turn,off.turnCount,off.players,off.pending);renderPendingBanner(off.pending);$("openTasks").textContent=openTasks(off.pending);renderLetters();$("rematch").classList.toggle("hidden",!off.finished);}
 function renderBoard(players,turn,pendingAttack){
  const freeMode=mode==="offline";
  $("board").innerHTML=players.map((p,i)=>{
@@ -170,7 +185,7 @@ function renderBoard(players,turn,pendingAttack){
  }).join("");
  document.querySelectorAll(".cell[data-player]").forEach(b=>b.onclick=()=>openCell(b.dataset.player,+b.dataset.index));
 }
-function renderTurn(turn,count,players,pendingAttack){let p=players[turn],notice=$("turnNotice"),name=document.createElement("b");notice.replaceChildren(document.createTextNode("現在の手番："));name.textContent=p?.name||p?.nickname||"—";notice.append(name,document.createTextNode(` ／ 行動 ${count}/2`));$("attackPanel").classList.toggle("hidden",!!pendingAttack||off?.finished===true);$("openPanel").classList.toggle("hidden",!pendingAttack)}
+function renderTurn(turn,count,players,pendingAttack){let p=players[turn],notice=$("turnNotice"),name=document.createElement("b");notice.replaceChildren(document.createTextNode("いまの手番："));name.textContent=p?.name||p?.nickname||"—";notice.append(name,document.createTextNode(pendingAttack?" が攻撃中です":` の番です ／ 行動 ${count}/2`));$("attackPanel").classList.toggle("hidden",!!pendingAttack||(mode==="offline"&&off?.finished===true));$("openPanel").classList.toggle("hidden",!pendingAttack)}
 function renderLetters(){
  const used=getUsedLetters();
  const hasUsed=c=>used instanceof Set?used.has(c):used.includes(c);
@@ -179,6 +194,7 @@ function renderLetters(){
 }
 function aliveTargets(players,turn){return players.filter((p,i)=>i!==turn&&p.alive!==false)}
 function attack(letter){
+ gameNotice="";$("gameMsg").textContent="";
  if(mode==="offline"){
   if(off.pending)return;
   markUsedLetter(letter);
@@ -190,6 +206,7 @@ function attack(letter){
  }else{markUsedLetter(letter);onlineAction("attack",{letter})}
 }
 function openCell(pid,index){
+ gameNotice="";$("gameMsg").textContent="";
  if(mode==="offline"){
   let p=off.players.find(x=>x.id===pid);if(!p)return;
   if(p.opened.includes(index)){
@@ -219,6 +236,8 @@ function openCell(pid,index){
  }else onlineAction("reveal",{player_id:pid,index});
 }
 $("finishOpens").onclick=()=>{
+ if(hasUnopenedTargets(mode==="offline"?off.pending:currentOnlineState?.pending)){showGameNotice("まだめくるべきカードが残っています");return}
+ gameNotice="";
  if(mode==="offline"){
   off.pending=null;
  if(finishOfflineIfOver())return;
@@ -238,9 +257,9 @@ $("finishMissTurn").onclick=()=>{
   renderOffline();
  }else onlineAction("finish_reveals",{});
 };
-function openTasks(players,pendingAttack){
+function openTasks(pendingAttack){
  if(!pendingAttack||pendingAttack.hit===false)return "";
- return Object.entries(pendingAttack.targets||{}).map(([pid,idx])=>{let p=players.find(x=>x.id===pid);let done=(pendingAttack.revealed?.[pid]||[]).length;return `<div style="margin:6px 0">${p?.name||p?.nickname||"プレイヤー"}：カードを選んでめくってください（${done}/${idx.length}）</div>`}).join("");
+ return "該当するカードをすべてめくってください。";
 }
 $("nextTurn").onclick=()=>{if(mode==="offline"){off.turn=(off.turn+1)%off.players.length;off.turnCount=1;renderOffline()}};
 $("backHome").onclick=()=>{if(!window.confirm("タイトルに戻りますか？ゲームの進行状況は失われます。"))return;if(online.poll)clearInterval(online.poll);show("setup")};
@@ -269,16 +288,17 @@ function renderOnline(response){
   renderBoard(s.players,s.turn_index,s.pending);
   renderTurn(s.turn_index,s.turn_count,s.players,s.pending);
   renderPendingBanner(s.pending);
-  $("openTasks").innerHTML=openTasks(s.players,s.pending);
+  $("openTasks").textContent=openTasks(s.pending);
   const isMiss=s.pending?.hit===false;
-  $("finishOpens").disabled=isMiss||!(s.pending?.targets&&Object.keys(s.pending.targets).every(pid=>(s.pending.revealed?.[pid]||[]).length>=s.pending.targets[pid].length));
+  $("finishOpens").disabled=isMiss;
   $("finishMissTurn").disabled=!isMiss;
   $("attackPanel").classList.toggle("hidden",!!s.pending||s.status!=="playing"||s.turn_user_id!==online.user?.id);
   const used=getUsedLetters();
   const hasUsed=c=>used instanceof Set?used.has(c):used.includes(c);
   $("letterGrid").querySelectorAll("button").forEach(b=>{b.disabled=s.turn_user_id!==online.user?.id||!!s.pending;b.classList.toggle("used",hasUsed(b.dataset.letter))});
   $("rematch").classList.toggle("hidden",s.status!=="finished"||!online.isHost);
-  $("gameMsg").textContent=s.message||"";
+  if(!s.pending)gameNotice="";
+  $("gameMsg").textContent=gameNotice||s.message||"";
  }
 }
 async function ensureAuth(){if(!sb)throw Error("Supabaseライブラリを読み込めませんでした");let {data,error}=await sb.auth.getSession();if(error)throw error;if(!data.session){let r=await sb.auth.signInAnonymously();if(r.error)throw r.error;data={session:r.data.session}}online.user=data.session.user;return data.session}
