@@ -44,6 +44,7 @@ Deno.serve(async req=>{
     players:players.map(p=>{
      const answer=[...(p.answer||"")];
      return {id:p.user_id,nickname:p.nickname,alive:p.alive,opened:p.opened||[],has_answer:!!p.answer,
+      ...(room.status==="playing"&&p.user_id===uid?{private_letters:answer}:{}),
       visible_letters:Array.from({length:cardCount},(_,i)=>((p.opened||[]).includes(i))?answer[i]??null:null)};
     })};
   }

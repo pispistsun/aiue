@@ -17,7 +17,7 @@ input{background:#fff;min-width:0}input[type=text]{flex:1} .hidden{display:none!
 .player.active{border:3px solid #6654d9;background:linear-gradient(145deg,#f1efff,#fff);box-shadow:0 0 0 4px #6654d926,0 6px 18px #303b6b16}.player.active>b::after{content:"手番";display:inline-block;margin-left:8px;padding:3px 9px;border-radius:999px;background:#6654d9;color:white;font-size:.78rem;vertical-align:2px}.player.dead{opacity:.48}
 .answer{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:6px;margin:14px 0;align-items:center}
 .cell{width:100%;height:clamp(104px,11vw,148px);padding:0;border:3px solid #243b63;background:linear-gradient(145deg,#405b8b,#243b63);color:white;border-radius:13px;font-size:clamp(1.4rem,2.8vw,3.2rem);font-weight:800;box-shadow:0 4px 9px #17255425;transition:transform .12s,box-shadow .12s}.cell:disabled{opacity:1;cursor:default}.cell:not(:disabled){cursor:pointer}.cell:not(:disabled):hover{transform:translateY(-3px);box-shadow:0 7px 14px #17255430}
-.cell.open{background:#fff;color:#243b63;border:3px solid #9aa9bd;box-shadow:none}.cell.pending{background:linear-gradient(145deg,#405b8b,#243b63);color:white;border-color:#243b63}
+.cell.open{position:relative;background:#fff;color:#243b63;border:3px solid #2c9669;box-shadow:inset 0 0 0 2px #c8efdc}.cell.open::after{content:"✓";position:absolute;top:3px;right:5px;color:#067647;font-size:.8rem;line-height:1}.cell.pending{background:linear-gradient(145deg,#405b8b,#243b63);color:white;border-color:#243b63}
 .lettergrid{display:grid;grid-auto-flow:column;grid-template-rows:repeat(5,minmax(42px,auto));grid-auto-columns:minmax(42px,1fr);gap:6px;margin-top:10px;direction:rtl;overflow-x:auto;padding:3px 2px 8px}
 .lettergrid button{position:relative;min-width:42px;padding:8px 3px;background:#edf1f8;color:#25334c;border:1px solid #d5dce8;font-size:1.05rem}
 .lettergrid button.chosen{background:#385cc8;color:white}
@@ -72,6 +72,7 @@ input{background:#fff;min-width:0}input[type=text]{flex:1} .hidden{display:none!
 <div class="panel hidden" id="game">
   <div class="row" style="justify-content:space-between"><div><span class="muted">お題</span><div class="big" id="gameTopic"></div></div><div><span class="muted">部屋</span><div id="gameRoom">オフライン</div></div></div>
   <div class="notice turn-banner" id="turnNotice" aria-live="polite"></div>
+  <div class="row"><button type="button" class="secondary hidden" id="toggleOwnAnswer" aria-pressed="true">相手から見た盤面に切り替え</button></div>
   <div id="board" class="players"></div>
   <div id="attackPanel" class="panel">
     <h3>攻撃するひらがなを選択</h3><p class="muted">選んだ文字は、脱落していない相手全員に対して判定されます。攻撃された人は、該当するカード以外を選んでしまってもOKです。</p>
@@ -89,7 +90,7 @@ const sb = window.supabase?.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
 const $=id=>document.getElementById(id);
 const screens=["setup","offlineSetup","onlineSetup","lobby","privateEntry","game"];
 function show(id){screens.forEach(x=>$(x).classList.toggle("hidden",x!==id))}
-let mode="offline", off=null, online={room:null,code:null,isHost:false,user:null,channel:null,poll:null}, pending=null, currentOnlineState=null, entryMode="offline", keepAnswerEntry=false, gameNotice="";
+let mode="offline", off=null, online={room:null,code:null,isHost:false,user:null,channel:null,poll:null}, pending=null, currentOnlineState=null, entryMode="offline", keepAnswerEntry=false, gameNotice="", showOwnAnswer=true;
 const onlineUsedLetters=new Map();
 const hira=[..."あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをんー"];
 const topics=["食べ物","動物","くだもの","野菜","乗り物","スポーツ","学校にあるもの","家にあるもの","海の生き物","色","お菓子","職業","場所","身につけるもの","ゲーム・アニメのキャラクター"];
@@ -175,12 +176,12 @@ function markUsedLetter(letter){
   onlineUsedLetters.set(online.code,set);
  }
 }
-function renderOffline(){show("game");$("gameTopic").textContent=off.topic;$("gameRoom").textContent="オフライン";renderBoard(off.players,off.turn,off.pending);renderTurn(off.turn,off.turnCount,off.players,off.pending);renderPendingBanner(off.pending);$("openTasks").textContent=openTasks(off.pending);renderLetters();$("rematch").classList.toggle("hidden",!off.finished);}
+function renderOffline(){$("toggleOwnAnswer").classList.add("hidden");show("game");$("gameTopic").textContent=off.topic;$("gameRoom").textContent="オフライン";renderBoard(off.players,off.turn,off.pending);renderTurn(off.turn,off.turnCount,off.players,off.pending);renderPendingBanner(off.pending);$("openTasks").textContent=openTasks(off.pending);renderLetters();$("rematch").classList.toggle("hidden",!off.finished);}
 function renderBoard(players,turn,pendingAttack){
  const freeMode=mode==="offline";
  $("board").innerHTML=players.map((p,i)=>{
  const answerChars=Array.from({length:20},(_,j)=>Array.isArray(p.answer)?p.answer[j]??null:(typeof p.answer==="string"?[...p.answer][j]??null:(Array.isArray(p.visible_letters)?p.visible_letters[j]??null:null)));
- const cells=answerChars.map((c,j)=>{let opened=(p.opened||[]).includes(j),targets=pendingAttack?.targets?.[p.id]||[],done=pendingAttack?.revealed?.[p.id]||[],canChoose=targets.length>done.length,selected=pendingAttack?.selected?.[p.id]||[],canClick=freeMode?true:(!!pendingAttack&&pendingAttack.hit!==false&&p.alive!==false&&(mode!=="online"||p.id===online.user?.id)&&((opened&&selected.includes(j))||(!opened&&canChoose))),visible=p.visible_letters?.[j]??c;return `<button class="cell ${opened?"open":""}" ${!canClick?"disabled":""} data-player="${p.id}" data-index="${j}">${opened?(visible??"　"):"？"}</button>`}).join("");
+ const cells=answerChars.map((c,j)=>{let opened=(p.opened||[]).includes(j),targets=pendingAttack?.targets?.[p.id]||[],done=pendingAttack?.revealed?.[p.id]||[],canChoose=targets.length>done.length,selected=pendingAttack?.selected?.[p.id]||[],canClick=freeMode?true:(!!pendingAttack&&pendingAttack.hit!==false&&p.alive!==false&&(mode!=="online"||p.id===online.user?.id)&&((opened&&selected.includes(j))||(!opened&&canChoose))),isOwnOnline=mode==="online"&&p.id===online.user?.id,visible=showOwnAnswer&&isOwnOnline?(p.private_letters?.[j]??p.visible_letters?.[j]??c):(p.visible_letters?.[j]??c);return `<button class="cell ${opened?"open":""}" ${!canClick?"disabled":""} data-player="${p.id}" data-index="${j}">${opened?(visible??"　"):showOwnAnswer&&isOwnOnline?(visible??"？"):"？"}</button>`}).join("");
  return `<div class="player ${i===turn?"active":""} ${p.alive===false?"dead":""}"><b>${p.name||p.nickname||"プレイヤー"}</b> ${p.alive===false?"（脱落）":""}<div class="answer">${cells}</div><small>${p.opened?.length||0}枚オープン</small></div>`
  }).join("");
  document.querySelectorAll(".cell[data-player]").forEach(b=>b.onclick=()=>openCell(b.dataset.player,+b.dataset.index));
@@ -278,6 +279,8 @@ function renderOnline(response){
  }
  currentOnlineState=s;
  if(s.status==="lobby"){
+  showOwnAnswer=true;
+  $("toggleOwnAnswer").classList.add("hidden");
   show(entryMode==="online"&&keepAnswerEntry?"privateEntry":"lobby");
   $("lobbyCode").textContent=online.code;$("onlineTopic").value=s.topic||"";
   $("lobbyPlayers").innerHTML=(s.players||[]).map(p=>`<div>${p.nickname} ${p.has_answer?"✓ 答え登録済み":"… 入力待ち"}</div>`).join("");
@@ -285,6 +288,12 @@ function renderOnline(response){
  }else{
   show("game");
   $("gameTopic").textContent=s.topic;$("gameRoom").textContent=online.code;
+  const hasPrivateAnswer=s.status==="playing"&&s.players?.some(p=>p.id===online.user?.id&&Array.isArray(p.private_letters));
+  $("toggleOwnAnswer").classList.toggle("hidden",!hasPrivateAnswer);
+  if(hasPrivateAnswer){
+   $("toggleOwnAnswer").textContent=showOwnAnswer?"相手から見た盤面に切り替え":"自分の手札を確認";
+   $("toggleOwnAnswer").setAttribute("aria-pressed",String(showOwnAnswer));
+  }
   renderBoard(s.players,s.turn_index,s.pending);
   renderTurn(s.turn_index,s.turn_count,s.players,s.pending);
   renderPendingBanner(s.pending);
@@ -301,6 +310,14 @@ function renderOnline(response){
   $("gameMsg").textContent=gameNotice||s.message||"";
  }
 }
+$("toggleOwnAnswer").onclick=()=>{
+ const player=currentOnlineState?.players?.find(p=>p.id===online.user?.id);
+ if(!Array.isArray(player?.private_letters))return;
+ showOwnAnswer=!showOwnAnswer;
+ $("toggleOwnAnswer").textContent=showOwnAnswer?"相手から見た盤面に切り替え":"自分の手札を確認";
+ $("toggleOwnAnswer").setAttribute("aria-pressed",String(showOwnAnswer));
+ renderBoard(currentOnlineState.players,currentOnlineState.turn_index,currentOnlineState.pending);
+};
 async function ensureAuth(){if(!sb)throw Error("Supabaseライブラリを読み込めませんでした");let {data,error}=await sb.auth.getSession();if(error)throw error;if(!data.session){let r=await sb.auth.signInAnonymously();if(r.error)throw r.error;data={session:r.data.session}}online.user=data.session.user;return data.session}
 async function api(action,payload={}){let session=await ensureAuth();let {data,error}=await sb.functions.invoke("game",{body:{action,...payload},headers:{Authorization:"Bearer "+session.access_token}});if(error)throw error;if(data?.error)throw Error(data.error);return data}
 async function onlineAction(action,payload={}){
